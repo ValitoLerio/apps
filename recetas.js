@@ -26,6 +26,54 @@ var TIPOS = {
 };
 var ORDEN_TIPOS = ["primero","segundo","postre","base"];
 
+/* Apartados dentro de primeros y segundos. Se sacan solos del nombre (y,
+   para el pescado, de lo que lleva); en la receta se puede elegir otro. */
+var APARTADOS = {
+  primero: [
+    {k:"ensalada",  n:"Ensaladas",        i:"🥗", p:["ensalad","cogollo","tabule","pipirrana","remojon","salpicon","escalivad"]},
+    {k:"pasta",     n:"Pastas",           i:"🍝", p:["macarr","espagu","spaghet","tallarin","lasa","canelon","fideo","pasta","tortellin","raviol","noodle","penne","gnocchi","nyoqui"]},
+    {k:"arroz",     n:"Arroces",          i:"🥘", p:["arroz","paella","risotto","fideua"]},
+    {k:"legumbre",  n:"Legumbres",        i:"🫘", p:["lentej","garbanz","alubia","judion","fabada","potaje","cocido","pochas","habas"]},
+    {k:"sopa",      n:"Sopas y cremas",   i:"🥣", p:["sopa","crema","pure","caldo","consome","gazpacho","salmorejo","vichy","escudella"]},
+    {k:"verdura",   n:"Verduras",         i:"🥦", p:["verdura","pisto","menestra","espinaca","acelga","judias verdes","judia verde","alcachof","berenjen","calabac","coliflor","brocoli","patata","seta","champi","puerro","pimiento","esparrag","parrillada"]},
+    {k:"huevo",     n:"Huevos",           i:"🥚", p:["huevo","tortilla","revuelto"]},
+    {k:"otros",     n:"Otros primeros",   i:"🍽️", p:[]}
+  ],
+  segundo: [
+    {k:"salsa",     n:"Carnes con salsa",          i:"🍲", p:["salsa","guis","estofad","ragu","ajillo","pepitoria","vizcain","con tomate","albondig","fricand","caldereta","al vino","cazuela","rabo","carriller","callos","a la cerveza","jardinera","encebollad","al chilindron","chilindron","curry","strogonoff"]},
+    {k:"plancha",   n:"Carnes a la plancha",       i:"🔥", p:["plancha","brasa","parrilla","piedra","rebozad","empanad","milanes","escalope","librito","hamburgues","chuleta","entrecot","solomillo","secreto","pechuga","lomo","pinchito","brocheta","frito","frita","cachopo","san jacobo","flamenquin"]},
+    {k:"horno",     n:"Carnes al horno",           i:"🍗", p:["horno","asad","rustid","al limon","gratinad","rellen"]},
+    {k:"pescado",   n:"Pescados y mariscos",       i:"🐟", p:["merluza","bacalao","salmon","atun","rape","dorada","lubina","calamar","sepia","pulpo","gamba","langostin","mejillon","emperador","trucha","sardina","boqueron","bonito","pescad","chipiron","marisco","pez espada","rodaballo","lenguado","bacaladilla","caballa","almeja","pil-pil","pil pil"]},
+    {k:"huevo",     n:"Huevos y tortillas",        i:"🥚", p:["tortilla","huevo","revuelto"]},
+    {k:"otros",     n:"Otros segundos",            i:"🍽️", p:[]}
+  ]
+};
+function apartadosDe(tipo){ return APARTADOS[tipo]||null; }
+function apartadoDe(r){
+  var l=apartadosDe(r.tipo); if(!l) return null;
+  if(r.apartado && l.some(function(a){ return a.k===r.apartado; })) return r.apartado;
+  var nom=sinTildes((r.nombre||"").toLowerCase());
+  var todo=sinTildes((nom+" "+(r.ingredientes||[]).map(function(i){ return i.que; }).join(" ")).toLowerCase());
+  function tiene(t, a){ return a.p.some(function(x){ return t.indexOf(x)>=0; }); }
+  var por=function(k){ return l.filter(function(a){ return a.k===k; })[0]; };
+  if(r.tipo==="segundo"){
+    /* pescado primero (un «bacalao en salsa» es pescado), luego cómo va la carne */
+    if(tiene(nom, por("pescado"))) return "pescado";
+    if(tiene(nom, por("huevo")) && !/pollo|carne|ternera|cerdo/.test(nom)) return "huevo";
+    if(tiene(nom, por("salsa"))) return "salsa";
+    if(tiene(nom, por("horno"))) return "horno";
+    if(tiene(nom, por("plancha"))) return "plancha";
+    if(tiene(todo, por("pescado")) && !/pollo|carne|ternera|cerdo|cordero|conejo|pavo|costill|albondig|lomo/.test(todo)) return "pescado";
+    return "otros";
+  }
+  for(var i=0;i<l.length;i++) if(l[i].p.length && tiene(nom, l[i])) return l[i].k;
+  return "otros";
+}
+function apartadoInfo(r){
+  var k=apartadoDe(r), l=apartadosDe(r.tipo); if(!k||!l) return null;
+  return l.filter(function(a){ return a.k===k; })[0];
+}
+
 /* Los catorce de declaración obligatoria. Sirviendo a empresas hay que
    poder decirlos plato a plato y del menú entero. */
 var ALERGENOS = {
@@ -1221,8 +1269,10 @@ function verLoQueHaceFalta(fecha){
 function verRecetario(){
   var main=document.getElementById("main");
   var t=ui.busca.trim().toLowerCase();
+  if(!apartadosDe(ui.tipo)) ui.apartado="";
   var lista=recetas().filter(function(r){
     if(ui.tipo!=="todos" && r.tipo!==ui.tipo) return false;
+    if(ui.apartado && apartadoDe(r)!==ui.apartado) return false;
     if(ui.dieta && dietasDe(r).indexOf(ui.dieta)<0) return false;
     if(!t) return true;
     return (r.nombre+" "+(r.notas||"")+" "+
@@ -1248,6 +1298,18 @@ function verRecetario(){
       '<input class="buscador" id="r_busca" placeholder="Buscar por nombre o ingrediente…" '+
         'value="'+esc(ui.busca)+'">'+
     '</div>'+
+
+    /* Con primeros o segundos elegidos: sus apartados */
+    (apartadosDe(ui.tipo)
+      ? '<div class="filtros" style="margin-top:-6px"><div class="grupo">'+
+          [{k:"",n:"Todos",i:""}].concat(apartadosDe(ui.tipo)).map(function(a){
+            var n=delTipo(ui.tipo).filter(function(r){ return !a.k || apartadoDe(r)===a.k; }).length;
+            if(a.k && !n) return "";
+            return '<button data-apartado="'+a.k+'" aria-pressed="'+(ui.apartado===a.k)+'">'+
+                   (a.i?a.i+' ':'')+esc(a.n)+' <span style="opacity:.6">'+n+'</span></button>';
+          }).join("")+
+        '</div></div>'
+      : "")+
 
     /* Segunda fila: las dietas. Aparte de los tipos, porque se cruzan:
        se puede querer un primero vegetariano. */
@@ -1276,8 +1338,10 @@ function verRecetario(){
 
     (lista.length
       ? (ui.tipo!=="todos"
-          /* Con un tipo elegido no hace falta separar nada */
-          ? '<div class="fichas">'+lista.map(fichaReceta).join("")+'</div>'
+          /* Con un tipo elegido: por apartados (ensaladas, pastas…; carnes
+             con salsa, a la plancha, pescados…) */
+          ? (apartadosDe(ui.tipo) && !ui.apartado ? porApartados(ui.tipo, lista)
+              : '<div class="fichas">'+lista.map(fichaReceta).join("")+'</div>')
           /* En «Todas», por su orden de menú: primero, segundo y postre.
              Alfabético todo junto mezclaba el flan con las albóndigas. */
           : ORDEN_TIPOS.map(function(t){
@@ -1285,8 +1349,9 @@ function verRecetario(){
               if(!suyas.length) return "";
               return '<div class="grupoTipo">'+TIPOS[t].icono+' '+esc(TIPOS[t].nombre)+'s'+
                      '<span>'+plural(suyas.length,"receta","recetas")+'</span></div>'+
+                     (apartadosDe(t) ? porApartados(t, suyas) :
                      '<div class="fichas" style="margin-bottom:22px">'+
-                     suyas.map(fichaReceta).join("")+'</div>';
+                     suyas.map(fichaReceta).join("")+'</div>');
             }).join(""))
       : (ui.tipo==="base" && !ui.busca
           ? '<div class="vacio"><strong>Todavía no tienes ninguna base</strong>'+
@@ -1314,7 +1379,10 @@ function verRecetario(){
   document.getElementById("nuevaReceta").addEventListener("click", function(){ editarReceta(null); });
   document.getElementById("pegarReceta").addEventListener("click", pegarReceta);
   main.querySelectorAll("[data-tipo]").forEach(function(b){
-    b.addEventListener("click", function(){ ui.tipo=b.dataset.tipo; ui.verTodas=false; pintar(); });
+    b.addEventListener("click", function(){ ui.tipo=b.dataset.tipo; ui.apartado=""; ui.verTodas=false; pintar(); });
+  });
+  main.querySelectorAll("[data-apartado]").forEach(function(b){
+    b.addEventListener("click", function(){ ui.apartado=b.dataset.apartado; ui.verTodas=false; pintar(); });
   });
   main.querySelectorAll("[data-dieta]").forEach(function(b){
     b.addEventListener("click", function(){ ui.dieta=b.dataset.dieta; ui.verTodas=false; pintar(); });
@@ -1334,6 +1402,16 @@ function verRecetario(){
   main.querySelectorAll("[data-abrir]").forEach(function(b){
     b.addEventListener("click", function(){ ui.receta=b.dataset.abrir; ui.paso=0; ui.hechos={}; pintar(); });
   });
+}
+
+/* Las fichas de un tipo, separadas por apartado */
+function porApartados(tipo, lista){
+  return apartadosDe(tipo).map(function(a){
+    var suyas=lista.filter(function(r){ return apartadoDe(r)===a.k; });
+    if(!suyas.length) return "";
+    return '<div class="grupoApartado">'+a.i+' '+esc(a.n)+'<span>'+plural(suyas.length,"receta","recetas")+'</span></div>'+
+           '<div class="fichas" style="margin-bottom:18px">'+suyas.map(fichaReceta).join("")+'</div>';
+  }).join("");
 }
 
 /* Una base —bechamel, sofrito, caldo— es una receta que no se sirve
@@ -1358,15 +1436,18 @@ function fichaReceta(r){
   var info=TIPOS[r.tipo]||TIPOS.base;
   return '<button class="receta" data-abrir="'+esc(r.id)+'">'+
     (r.foto?'<span class="foto"><img src="'+esc(r.foto)+'" alt=""></span>':"")+
-    '<span class="chapa acento" style="align-self:flex-start">'+info.icono+' '+esc(info.corto)+'</span>'+
+    '<span style="display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start">'+
+      '<span class="chapa acento">'+info.icono+' '+esc(info.corto)+'</span>'+
+      (apartadoInfo(r)?'<span class="chapa neutra">'+apartadoInfo(r).i+' '+esc(apartadoInfo(r).n)+'</span>':"")+
+    '</span>'+
     '<span class="nom">'+esc(r.nombre)+'</span>'+
     '<span class="meta">'+
       (r.raciones?plural(+r.raciones,"ración","raciones"):"sin raciones")+
       (r.tiempo?' · '+esc(r.tiempo):"")+'</span>'+
     '<span class="pie">'+
       '<span class="chapa neutra">'+plural((r.pasos||[]).length,"paso","pasos")+'</span>'+
-      (ultima?'<span class="chapa neutra">'+esc(haceCuanto(ultima))+'</span>'
-             :'<span class="chapa ok">nueva</span>')+
+      (ultima?'<span class="chapa neutra" title="El último día que se sirvió">🗓 '+esc(dmy(ultima))+' · '+esc(haceCuanto(ultima))+'</span>'
+             :'<span class="chapa ok">nunca servida</span>')+
       ((+r.veces||0)>0?'<span class="chapa neutra">'+plural(+r.veces,"vez","veces")+'</span>':"")+
       (tieneNutricion(r)
         ? '<span class="chapa neutra" title="Por ración">'+num(nutricionDe(r).kcal,0)+' kcal</span>'
@@ -1834,6 +1915,7 @@ function editarReceta(id){
           return '<option value="'+k+'"'+(r.tipo===k?" selected":"")+'>'+
                  TIPOS[k].icono+' '+esc(TIPOS[k].nombre)+'</option>'; }).join("")+
       '</select></div>'+
+      '<div class="campo"><label class="lbl" for="e_apart">Apartado</label><select id="e_apart"></select></div>'+
       '<div class="campo"><label class="lbl" for="e_rac">Raciones</label>'+
         '<input type="number" id="e_rac" min="1" step="1" value="'+esc(r.raciones||"")+'"></div>'+
       '<div class="campo"><label class="lbl" for="e_tiempo">Cuánto lleva</label>'+
@@ -1920,6 +2002,7 @@ function editarReceta(id){
       if(!nombre){ avisar("Ponle nombre a la receta.", true); return true; }
       r.nombre=nombre;
       r.tipo=valor("e_tipo")||"primero";
+      r.apartado=valor("e_apart")||"";
       r.raciones=Math.max(1, Math.round(numero("e_rac")))||libro.ajustes.raciones||4;
       r.tiempo=valor("e_tiempo");
       r.ingredientes=(document.getElementById("e_ing").value||"").split("\n")
@@ -1962,6 +2045,23 @@ function editarReceta(id){
     });
   });
 
+  /* Apartado: «automático» dice lo que sale solo; se puede elegir otro */
+  function pintarApartados(){
+    var sel=document.getElementById("e_apart"), tipo=valor("e_tipo")||"primero", l=apartadosDe(tipo);
+    if(!sel) return;
+    var campo=sel.closest(".campo"); if(campo) campo.style.display=l?"":"none";
+    if(!l){ sel.innerHTML=""; return; }
+    var guess=apartadoDe({tipo:tipo, nombre:valor("e_nom"), apartado:"",
+      ingredientes:(document.getElementById("e_ing")||{value:""}).value.split("\n").map(function(t){ return {que:t}; })});
+    var g=l.filter(function(a){ return a.k===guess; })[0];
+    var actual=sel.dataset.tocado ? sel.value : (r.tipo===tipo ? (r.apartado||"") : "");
+    sel.innerHTML='<option value="">Automático'+(g?' ('+g.n+')':'')+'</option>'+
+      l.map(function(a){ return '<option value="'+a.k+'"'+(actual===a.k?" selected":"")+'>'+a.i+' '+esc(a.n)+'</option>'; }).join("");
+  }
+  pintarApartados();
+  document.getElementById("e_apart").addEventListener("change", function(){ this.dataset.tocado="1"; });
+  document.getElementById("e_tipo").addEventListener("change", function(){ var s2=document.getElementById("e_apart"); delete s2.dataset.tocado; s2.value=""; pintarApartados(); });
+  document.getElementById("e_nom").addEventListener("change", pintarApartados);
   var campoNombre=document.getElementById("e_nom");
   var cajaFormas=document.getElementById("e_formas");
 
