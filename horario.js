@@ -5498,7 +5498,8 @@ function planFilaMas(s, g, inp){
         '<tr style="font-size:.64rem;color:var(--text2)"><th></th><th>Entra</th><th>Sale</th><th>Entra 2</th><th>Sale 2</th><th>Libre</th></tr>' + filas +
       '</table></div>' +
       planPetHtml(s, g, inp) +
-      '<div style="margin-top:10px"><button type="button" class="bs" style="padding:4px 10px;font-size:.72rem" onclick="planLimpiarMas(\'' + s.id + '\')">Quitar todo esto</button></div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px"><button type="button" class="bs" style="padding:4px 10px;font-size:.72rem" onclick="planLimpiarMas(\'' + s.id + '\')">Quitar todo esto</button>' +
+        '<button type="button" class="bs" style="padding:4px 10px;font-size:.72rem;margin-left:auto" onclick="planVerMas(\'' + s.id + '\')">✕ Cerrar</button></div>' +
     '</div></td></tr>';
 }
 function planLimpiarMas(sid){
