@@ -82,6 +82,12 @@ dialog::backdrop{background:rgba(5,15,11,.55)}
 #cargando .msg{font:650 22px Fraunces,serif}#cargando .sub{color:var(--mut);font-size:14px}
 .volver{display:inline-block;margin-bottom:10px;color:var(--mut);text-decoration:none;font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.dondeBox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:light-dark(#f4f7f5,#0f1b17)}
+.dondeBox b{font-size:14px}
+.rej3{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:6px}
+.rej3 label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.hueco small.sitio{color:var(--brass2);font-size:11.5px}
+.disco .x.pos{left:-4px;right:auto;background:#fff;color:#14201b}
 .chips button{min-width:58px}
 .chips button[aria-pressed=true]{background:var(--velvet);color:#fff;border-color:var(--velvet)}
 </style>
@@ -111,15 +117,16 @@ dialog::backdrop{background:rgba(5,15,11,.55)}
       <button data-a="euro" aria-pressed="true">Euros</button>
       <button data-a="mundo" aria-pressed="false">Del mundo</button>
       <button data-a="todas" aria-pressed="false">Todas</button>
+      <button data-a="album" aria-pressed="false">Por álbum</button>
     </div>
-    <input class="busca" id="busca" placeholder="Buscar país, año o tema…" autocomplete="off">
+    <input class="busca" id="busca" placeholder="Buscar país, año, tema o álbum…" autocomplete="off">
   </div>
   <div class="bandeja" id="bandeja"><div class="vacio">Cargando la colección…</div></div>
 </section>
 
 <dialog id="dlg"><form method="dialog" id="dlgF"><div class="dl-c" id="dlgC"></div><div class="dl-p" id="dlgP"></div></form></dialog>
 
-<script src="sync.js?v=202611291144"></script>
+<script src="sync.js?v=202611291155"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -136,7 +143,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202611291144' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202611291155' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -184,7 +191,7 @@ if (!window.Sync) (function(){
 
   Sync.iniciar('coleccion').then(function(){
     var s = document.createElement('script');
-    s.src = 'monedas.js?v=202611291144' + Date.now();
+    s.src = 'monedas.js?v=202611291155' + Date.now();
     s.onload = function(){ capa.remove(); };
     s.onerror = function(){ reintentarJS(s, 'monedas.js', sub); };
     document.body.appendChild(s);
