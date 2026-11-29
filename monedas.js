@@ -72,6 +72,10 @@ function combo(inp, alElegir){
   caja.querySelector(".comboFl").addEventListener("click", function(){ if (lista.classList.contains("abierta")) cerrar(); else { abrir(false); inp.focus(); } });
   inp.addEventListener("input", function(){ if (inp.value) abrir(true); else cerrar(); });
   inp.addEventListener("blur", function(){ setTimeout(cerrar, 150); });
+  /* al entrar se marca lo que hay: lo que escribas lo sustituye */
+  var recien = false;
+  inp.addEventListener("focus", function(){ recien = true; setTimeout(function(){ inp.select(); }, 0); });
+  inp.addEventListener("mouseup", function(e){ if (recien) { e.preventDefault(); inp.select(); } recien = false; });
   inp.addEventListener("keydown", function(e){ if (e.key === "Escape") cerrar(); });
   lista.addEventListener("mousedown", function(e){ e.preventDefault(); });
   lista.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; cerrar(); alElegir(b.dataset.p); });
