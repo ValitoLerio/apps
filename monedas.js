@@ -14,6 +14,10 @@ var CLAVE = "coleccion.libro.v1";
 var $ = function(s){ return document.querySelector(s); };
 function esc(t){ return String(t == null ? "" : t).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 var EURO = ["Alemania","Andorra","Austria","Bélgica","Bulgaria","Chipre","Croacia","Eslovaquia","Eslovenia","España","Estonia","Finlandia","Francia","Grecia","Irlanda","Italia","Letonia","Lituania","Luxemburgo","Malta","Mónaco","Países Bajos","Portugal","San Marino","Vaticano"];
+/* Alemania acuña cada moneda en 5 cecas, cada una con su letra */
+var CECAS = ["A","D","F","G","J"];
+var CECA_SITIO = {A:"Berlín",D:"Múnich",F:"Stuttgart",G:"Karlsruhe",J:"Hamburgo"};
+function conCeca(pais, amb){ return amb !== "mundo" && norm(pais) === "alemania"; }
 var VALORES_EURO = [0.01,0.02,0.05,0.1,0.2,0.5,1,2];
 
 var libro = {piezas:[], ajustes:{}};
@@ -107,11 +111,12 @@ function pintar(){
     return '<div class="pais"><h3>' + esc(pa) + '<span>' + n + ' ' + (n === 1 ? "moneda" : "monedas") + '</span></h3>' +
       Object.keys(porAnio).sort().map(function(an){
         return '<div class="anio"><b>' + esc(an) + '</b><div class="huecos">' +
-          porAnio[an].sort(function(x, y){ return (+x.valor || 0) - (+y.valor || 0); }).map(function(p){
+          porAnio[an].sort(function(x, y){ return (+x.valor || 0) - (+y.valor || 0) || !!x.conmemorativa - !!y.conmemorativa || String(x.ceca || "").localeCompare(String(y.ceca || "")); }).map(function(p){
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
               '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
+              (p.ceca ? '<span class="x ceca">' + esc(p.ceca) + '</span>' : "") +
               (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : "") + '</span>' +
-              '<small>' + esc(valorTxt(p)) + (p.notas ? " · " + esc(p.notas) : "") + '</small>' +
+              '<small>' + esc(valorTxt(p)) + (p.ceca ? " · " + esc(p.ceca) : "") + (p.notas ? " · " + esc(p.notas) : "") + '</small>' +
               (dondeCorto(p) ? '<small class="sitio">📍 ' + esc(dondeCorto(p)) + '</small>' : "") + '</button>';
           }).join("") + '</div></div>';
       }).join("") + '</div>';
@@ -132,6 +137,7 @@ function porAlbum(l){
           hs[h].sort(function(x, y){ return (+x.pos || 9999) - (+y.pos || 9999); }).map(function(p){
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
               '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
+              (p.ceca ? '<span class="x ceca">' + esc(p.ceca) + '</span>' : "") +
               (p.pos ? '<span class="x pos">' + esc(p.pos) + '</span>' : "") + '</span>' +
               '<small>' + esc(p.pais || "") + ' ' + esc(p.anio || "") + '</small></button>';
           }).join("") + '</div></div>';
@@ -159,6 +165,10 @@ function formHTML(p){
       '<button type="button" class="btn sm" data-v="mundo" aria-pressed="' + (p.ambito === "mundo") + '">Del mundo</button></div></label>' +
     '<label>País<span class="combo"><input id="f_pais" autocomplete="off" value="' + esc(p.pais || "") + '"><button type="button" class="comboFl" tabindex="-1" aria-label="Ver países">▾</button></span></label>' +
     '<label>Año<input id="f_anio" inputmode="numeric" value="' + esc(p.anio || "") + '" placeholder="2002"></label>' +
+    '<div class="ancho dondeBox" id="f_cecaBox"><b>Ceca (la letra)</b> <span class="nota">puedes marcar varias a la vez</span>' +
+      '<div class="chips" id="f_ceca" style="margin-top:6px">' + CECAS.map(function(c){
+        return '<button type="button" class="btn sm" data-c="' + c + '" title="' + CECA_SITIO[c] + '" aria-pressed="' + (p.ceca === c) + '">' + c + '</button>'; }).join("") + '</div>' +
+      '<div id="f_cecaFalta" class="nota" style="margin-top:6px"></div></div>' +
     '<label class="ancho" id="f_vEuro">Valor<div class="chips">' + VALORES_EURO.map(function(v){
       return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + (v < 1 ? Math.round(v * 100) + " c" : v + " €") + '</button>'; }).join("") + '</div></label>' +
     '<label id="f_vMundo1">Valor<input id="f_valor" inputmode="decimal" value="' + esc(p.valor == null ? "" : p.valor) + '" placeholder="25, 100…"></label>' +
@@ -178,9 +188,9 @@ function formHTML(p){
     '</div></div>' +
   '</div>';
 }
-var fAmbito = "euro", fValor = null, fSitio = "album";
+var fAmbito = "euro", fValor = null, fSitio = "album", fCecas = [];
 function prepararForm(p){
-  fAmbito = p.ambito === "mundo" ? "mundo" : "euro"; fValor = p.valor; fSitio = p.caja ? "caja" : "album";
+  fAmbito = p.ambito === "mundo" ? "mundo" : "euro"; fValor = p.valor; fSitio = p.caja ? "caja" : "album"; fCecas = p.ceca ? [p.ceca] : [];
   function verSitio(){
     $("#f_sitioAlbum").style.display = fSitio === "caja" ? "none" : "";
     document.querySelectorAll("#f_sitio button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.s === fSitio)); });
@@ -201,8 +211,26 @@ function prepararForm(p){
     if (EURO.some(function(x){ return norm(x) === norm(v); }) && fAmbito !== "euro") { fAmbito = "euro"; ver(); }
   }
   $("#f_pais").addEventListener("change", alPais);
-  combo($("#f_pais"), function(x){ $("#f_pais").value = x; alPais(); $("#f_anio").focus(); });
-  ver();
+  /* Ceca: solo Alemania; dice cuáles tienes ya de esa moneda y cuáles faltan */
+  function verCeca(){
+    var si = conCeca($("#f_pais").value, fAmbito);
+    $("#f_cecaBox").style.display = si ? "" : "none"; if (!si) return;
+    document.querySelectorAll("#f_ceca button").forEach(function(b){ b.setAttribute("aria-pressed", String(fCecas.indexOf(b.dataset.c) >= 0)); });
+    var an = $("#f_anio").value.trim(), conm = $("#f_conm").checked, nt = norm($("#f_notas").value);
+    if (!an || fValor == null || fValor === "") { $("#f_cecaFalta").textContent = ""; return; }
+    var tiene = {}; libro.piezas.forEach(function(x){ if (x.id !== p.id && x.tengo !== false && conCeca(x.pais, x.ambito) && String(x.anio) === an && +x.valor === +fValor &&
+      !!x.conmemorativa === conm && (!conm || !nt || !x.notas || norm(x.notas) === nt) && x.ceca) tiene[x.ceca] = 1; });
+    var t = CECAS.filter(function(c){ return tiene[c]; }), f = CECAS.filter(function(c){ return !tiene[c]; });
+    $("#f_cecaFalta").innerHTML = (t.length ? "Ya tienes: <b>" + t.join(" ") + "</b>" : "No tienes ninguna de esta") + (f.length ? " · Te faltan: <b>" + f.join(" ") + "</b>" : " · ¡Tienes las 5!");
+  }
+  document.querySelectorAll("#f_ceca button").forEach(function(b){ b.addEventListener("click", function(){
+    var c = b.dataset.c, i = fCecas.indexOf(c); if (i >= 0) fCecas.splice(i, 1); else fCecas.push(c); fCecas.sort(); verCeca(); }); });
+  ["#f_pais", "#f_anio", "#f_notas"].forEach(function(s){ $(s).addEventListener("input", verCeca); $(s).addEventListener("change", verCeca); });
+  $("#f_conm").addEventListener("change", verCeca);
+  document.querySelectorAll("#f_vEuro button, #f_amb button").forEach(function(b){ b.addEventListener("click", function(){ setTimeout(verCeca, 0); }); });
+  prepararForm.verCeca = verCeca;
+  combo($("#f_pais"), function(x){ $("#f_pais").value = x; alPais(); verCeca(); $("#f_anio").focus(); });
+  ver(); verCeca();
 }
 function leerForm(p){
   var n = Object.assign({}, p);
@@ -212,6 +240,7 @@ function leerForm(p){
   n.cantidad = Math.max(1, +$("#f_cant").value || 1); n.notas = $("#f_notas").value.trim(); n.conmemorativa = $("#f_conm").checked;
   n.tipo = p.tipo || "moneda"; n.tengo = true;
   n.caja = fSitio === "caja";
+  n.ceca = conCeca(n.pais, n.ambito) ? (fCecas[0] || "") : "";
   n.album = n.caja ? "" : $("#f_album").value.trim(); n.hoja = n.caja ? "" : $("#f_hoja").value.trim(); n.pos = n.caja ? "" : $("#f_pos").value.trim();
   return n;
 }
@@ -223,24 +252,45 @@ function guardarPieza(n){
   if (i >= 0) libro.piezas[i] = n; else libro.piezas.push(n);
   guardarTodo(); pintar(); return true;
 }
-function nueva(){
+function nueva(ant){
+  if (ant && ant.type) ant = null;
   var aj = libro.ajustes, sig = aj.ultimaPos && !isNaN(+aj.ultimaPos) ? String(+aj.ultimaPos + 1) : "";
   var p = {id: uid(), ambito: ambito === "mundo" ? "mundo" : "euro", tipo: "moneda", pais: aj.ultimoPais || "", anio: "", valor: null, cantidad: 1, conmemorativa: false, notas: "", tengo: true,
            caja: ambito === "caja" || !!aj.ultimoCaja, album: aj.ultimoAlbum || "", hoja: aj.ultimaHoja || "", pos: sig, alta: new Date().toISOString().slice(0, 10)};
+  /* Alemania: la siguiente sale con el mismo año y valor, y la letra que te falta */
+  if (ant && ant.ceca) {
+    p.ambito = ant.ambito; p.pais = ant.pais; p.anio = ant.anio; p.valor = ant.valor; p.conmemorativa = ant.conmemorativa; p.notas = ant.notas;
+    var tiene = {}; libro.piezas.forEach(function(x){ if (conCeca(x.pais, x.ambito) && String(x.anio) === String(ant.anio) && +x.valor === +ant.valor && !!x.conmemorativa === !!ant.conmemorativa && norm(x.notas) === norm(ant.notas) && x.ceca) tiene[x.ceca] = 1; });
+    p.ceca = CECAS.filter(function(c){ return !tiene[c]; })[0] || "";
+  }
   ventana('<h2 style="font-size:24px">Añadir una moneda</h2>' + formHTML(p) + '<div class="ya" id="f_ya" style="display:none"></div>',
     [["Cancelar", "", cerrar],
-     ["Guardar y otra", "", function(){ var n = leerForm(p); if (sumarOGuardar(n)) { recordar(n); guardarTodo(); nueva(); aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio); } }],
-     ["Guardar", "fuerte", function(){ var n = leerForm(p); if (sumarOGuardar(n)) { recordar(n); guardarTodo(); cerrar(); } }]]);
+     ["Guardar y otra", "", function(){ var varias = fCecas.length > 1, n = guardarForm(p); if (n) { recordar(n); guardarTodo(); nueva(n.ceca ? n : null); if (!varias) aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio + (n.ceca ? " " + n.ceca : "")); } }],
+     ["Guardar", "fuerte", function(){ var n = guardarForm(p); if (n) { recordar(n); guardarTodo(); cerrar(); } }]]);
   prepararForm(p);
-  if (p.pais) $("#f_anio").focus(); else $("#f_pais").focus();
+  if (p.ceca) $("#f_cant").focus(); else if (p.pais) $("#f_anio").focus(); else $("#f_pais").focus();
 }
 function recordar(n){ var aj = libro.ajustes; aj.ultimoCaja = !!n.caja; aj.ultimoPais = n.pais;
   if (n.caja) { aj.ultimoPais = n.pais; return; } aj.ultimoAlbum = n.album; aj.ultimaHoja = n.hoja; aj.ultimaPos = n.pos; }
 /* Si ya está esa (país, año, valor y conmemorativa) y en el mismo sitio, se suma a la que hay */
+/* Con varias letras marcadas se guarda una por cada letra */
+function guardarForm(p){
+  var n = leerForm(p);
+  if (!n.ceca || fCecas.length < 2) return sumarOGuardar(n) ? n : null;
+  if (!n.pais || n.valor === "" || n.valor == null) return sumarOGuardar(n) ? n : null;
+  var cecas = fCecas.slice(), pos = +n.pos;
+  cecas.forEach(function(c, i){
+    var m = Object.assign({}, n, {ceca: c, id: i === 0 ? n.id : uid()});
+    if (!m.caja && n.pos && !isNaN(pos)) m.pos = String(pos + i);
+    sumarOGuardar(m);
+  });
+  var u = Object.assign({}, n, {ceca: cecas[cecas.length - 1]}); if (!u.caja && n.pos && !isNaN(pos)) u.pos = String(pos + cecas.length - 1);
+  aviso("Guardadas " + cecas.length + ": " + cecas.join(" ")); return u;
+}
 function sumarOGuardar(n){
   var ya = libro.piezas.find(function(x){ return x.id !== n.id && norm(x.pais) === norm(n.pais) && String(x.anio) === String(n.anio) &&
     +x.valor === +n.valor && !!x.conmemorativa === !!n.conmemorativa && norm(x.notas) === norm(n.notas) &&
-    !!x.caja === !!n.caja &&
+    !!x.caja === !!n.caja && String(x.ceca || "") === String(n.ceca || "") &&
     (n.caja || !n.album || (norm(x.album) === norm(n.album) && String(x.hoja || "") === String(n.hoja || "") && String(x.pos || "") === String(n.pos || ""))); });
   if (ya) { ya.cantidad = cuantas(ya) + n.cantidad; guardarTodo(); pintar(); aviso("Ya la tenías: ahora tienes " + ya.cantidad); return true; }
   return guardarPieza(n);
