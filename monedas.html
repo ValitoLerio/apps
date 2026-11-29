@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es" data-app="monedas">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monedas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: el álbum de un coleccionista, tranquilo y preciso.
+   IDEA: la bandeja de terciopelo verde donde las monedas descansan en sus huecos redondos.
+   PICTURE: la bandeja misma, con cada moneda en su sitio, metal de su color, por país y año.
+   COLOUR and TYPE: verde botella de terciopelo, latón para el acento, papel blanco; Fraunces + Inter.
+   LAYOUT: arriba la foto (lo que más se usa), debajo la bandeja a todo el ancho, ficha en ventana. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f7f4,#0c1512);--ink:light-dark(#14201b,#e8efe9);--mut:light-dark(#5d6b64,#9db0a6);
+  --line:light-dark(#dfe3dd,#22332c);--card:light-dark(#ffffff,#13211c);
+  --velvet:#123d30;--velvet2:#0d2f25;--brass:#c9a14a;--brass2:#e6c77a;--red:#b4302a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:650;margin:0;line-height:1.08}
+.band{padding:clamp(20px,3.5vw,44px) max(4vw,16px)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,50px)}
+.sub{color:var(--mut);margin:8px 0 0;max-width:52ch}
+.cifras{display:flex;gap:22px;margin-top:16px;flex-wrap:wrap}
+.cifras b{display:block;font:650 28px/1 Fraunces,serif}
+.cifras span{color:var(--mut);font-size:13px}
+.foto{display:flex;flex-direction:column;gap:10px}
+.btn{font:600 15px Inter,sans-serif;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:12px 16px;min-height:44px;cursor:pointer}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.btn.big{background:var(--velvet);border-color:var(--velvet);color:#fff;font-size:18px;padding:20px;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:16px}
+.btn.big svg{width:30px;height:30px}
+.btn.fuerte{background:var(--velvet);border-color:var(--velvet);color:#fff}
+.btn.malo{color:var(--red)}
+.btn.sm{padding:8px 12px;min-height:36px;font-size:14px}
+.barra{display:flex;gap:10px;flex-wrap:wrap;align-items:center;max-width:1240px;margin:0 auto 14px}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.tabs button{border:0;background:none;color:var(--ink);font:600 14px Inter;padding:10px 16px;min-height:44px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--velvet);color:#fff}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.busca{flex:1;min-width:180px;max-width:340px}
+.bandeja{background:radial-gradient(120% 90% at 50% 0%,var(--velvet),var(--velvet2));color:#eaf1ec;border-radius:22px;padding:clamp(16px,3vw,32px);max-width:1240px;margin:0 auto;box-shadow:inset 0 2px 14px rgba(0,0,0,.45)}
+.pais{margin-bottom:26px}.pais:last-child{margin-bottom:0}
+.pais h3{font-size:22px;display:flex;gap:10px;align-items:baseline;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:8px;margin-bottom:14px}
+.pais h3 span{font:500 13px Inter;color:#a9c3b7}
+.anio{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:start;margin-bottom:12px}
+.anio>b{font:650 17px Fraunces,serif;color:var(--brass2);padding-top:22px}
+.huecos{display:flex;flex-wrap:wrap;gap:14px}
+.hueco{width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:inherit;cursor:pointer;padding:0;font:inherit}
+.disco{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;position:relative;
+  font:650 15px/1 Fraunces,serif;color:#2b2210;box-shadow:0 4px 8px rgba(0,0,0,.45),inset 0 -3px 6px rgba(0,0,0,.25),inset 0 3px 5px rgba(255,255,255,.5);
+  background:radial-gradient(circle at 35% 30%,#fff3c9,#d4ad52 45%,#8e6b1f)}
+.disco.cobre{background:radial-gradient(circle at 35% 30%,#ffd6bd,#c06a3c 45%,#6d2f13);color:#2a1206}
+.disco.plata{background:radial-gradient(circle at 35% 30%,#ffffff,#b9bec2 45%,#666c71);color:#1d2226}
+.disco.e1{background:radial-gradient(circle,#dfe3e6 0 48%,transparent 49%),radial-gradient(circle at 35% 30%,#fff3c9,#d4ad52 45%,#8e6b1f)}
+.disco.e2{background:radial-gradient(circle,#ecd38a 0 48%,transparent 49%),radial-gradient(circle at 35% 30%,#ffffff,#b9bec2 45%,#666c71)}
+.disco img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.disco .x{position:absolute;right:-4px;top:-4px;background:var(--brass);color:#1b1404;border-radius:10px;font:600 11px Inter;padding:2px 6px}
+.disco.conm::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--brass2)}
+.hueco small{font-size:12px;color:#cfe0d7;text-align:center;line-height:1.25;max-width:84px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.vacio{text-align:center;padding:40px 10px;color:#cfe0d7}
+.aviso{max-width:1240px;margin:0 auto 12px;padding:10px 14px;border-radius:10px;background:light-dark(#fff4d6,#3a2f10);color:light-dark(#5c4300,#f3dc9c);display:none}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,15,11,.55)}
+.dl-c{padding:20px 20px 8px;max-height:72vh;overflow:auto}
+.dl-p{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 20px 18px;border-top:1px solid var(--line)}
+.rej{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.rej label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.rej .ancho{grid-column:1/-1}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important;color:var(--ink)!important;font-size:15px!important}
+.chk input{width:22px;min-height:22px}
+.fotos{display:flex;gap:10px;margin-top:8px}.fotos img{width:96px;height:96px;object-fit:cover;border-radius:50%;border:2px solid var(--line)}
+.estado{margin-top:12px;font-size:15px;color:var(--mut)}
+.conf{display:inline-block;font:600 12px Inter;padding:2px 8px;border-radius:8px;background:light-dark(#e6efe9,#1e3a2f)}
+.ya{margin-top:12px;padding:10px 12px;border-radius:10px;background:light-dark(#e9f3ee,#173126)}
+@media(max-width:700px){.top{grid-template-columns:1fr}.anio{grid-template-columns:1fr}.anio>b{padding-top:0}.hueco{width:74px}.disco{width:64px;height:64px;font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.hueco:hover .disco{transform:translateY(-2px);transition:transform .15s}}
+
+#cargando{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px}
+#cargando .msg{font:650 22px Fraunces,serif}#cargando .sub{color:var(--mut);font-size:14px}
+.volver{display:inline-block;margin-bottom:10px;color:var(--mut);text-decoration:none;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-width:58px}
+.chips button[aria-pressed=true]{background:var(--velvet);color:#fff;border-color:var(--velvet)}
+</style>
+</head>
+<body>
+<div id="cargando"><div class="msg">Abriendo las monedas…</div><div class="sub" id="cargando-sub">Descargando tus datos del repositorio privado.</div></div>
+<section class="band">
+  <div class="top">
+    <div>
+      <a class="volver" href="index.html">← Escritorio</a><h1>Monedas</h1>
+      <p class="sub">Euros y del resto del mundo, cada una en su sitio: por país, por año y por valor.</p>
+      <div class="cifras" id="cifras"></div>
+    </div>
+    <div class="foto">
+      <button class="btn big" id="manoBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>
+        Añadir una moneda
+      </button>
+      <p class="sub" style="margin:0;font-size:13.5px">País, año y valor con unos toques. Se guarda en GitHub con el resto de tus apps.</p>
+    </div>
+  </div>
+</section>
+<div style="padding:0 max(4vw,16px)"><div class="aviso" id="aviso"></div></div>
+<section class="band" style="padding-top:0">
+  <div class="barra">
+    <div class="tabs" id="tabs">
+      <button data-a="euro" aria-pressed="true">Euros</button>
+      <button data-a="mundo" aria-pressed="false">Del mundo</button>
+      <button data-a="todas" aria-pressed="false">Todas</button>
+    </div>
+    <input class="busca" id="busca" placeholder="Buscar país, año o tema…" autocomplete="off">
+  </div>
+  <div class="bandeja" id="bandeja"><div class="vacio">Cargando la colección…</div></div>
+</section>
+
+<dialog id="dlg"><form method="dialog" id="dlgF"><div class="dl-c" id="dlgC"></div><div class="dl-p" id="dlgP"></div></form></dialog>
+
+<script src="sync.js?v=202611291144"></script>
+<script>
+/* Red de seguridad. Si los archivos de la app no están al lado de esta
+   página — pasa al abrirla fuera de la web: vista previa, doble clic en
+   el archivo — se piden a la web publicada, y así funciona igual. */
+window.WEB_APPS = 'https://valitolerio.github.io/apps/';
+if (!window.Sync && document.readyState === 'loading')
+  document.write('<script src="' + WEB_APPS + 'sync.js"><\/script>');
+</script>
+<script>
+window.reintentarJS = function(viejo, nombre, sub){
+  if (viejo.getAttribute('data-rein')) {
+    if (sub) sub.textContent = 'No se pudo cargar ' + nombre + '. Ábrela en valitolerio.github.io/apps/';
+    return;
+  }
+  var s = document.createElement('script');
+  s.setAttribute('data-rein', '1');
+  s.src = WEB_APPS + nombre + '?v=202611291144' + Date.now();
+  s.onload = viejo.onload;
+  s.onerror = function(){ reintentarJS(s, nombre, sub); };
+  document.body.appendChild(s);
+};
+/* Y si ni así hay GitHub, la app arranca con lo guardado en este
+   navegador en vez de quedarse colgada en «Descargando». */
+if (!window.Sync) (function(){
+  var AVISO = 'Esta página está abierta fuera de la web, así que no hay conexión con GitHub. Funciona, pero lo que escribas se queda solo en este navegador. Ábrela en valitolerio.github.io/apps/ para que se guarde.';
+  var nada = function(){ return Promise.resolve(null); };
+  window.Sync = {
+    sinSync: true,
+    iniciar: function(){ return Promise.resolve(); },
+    conectado: function(){ return false; },
+    hayCambiosSinGuardar: function(){ return false; },
+    versionAnterior: nada,
+    repo: function(){ return ''; },
+    rama: function(){ return 'main'; },
+    probar: nada, subirArchivo: nada, leerArchivo: nada, borrarArchivo: nada,
+    guardarEscritorio: nada,
+    descargarTodo: function(){ return Promise.resolve({}); },
+    guardarCredenciales: function(){}, olvidarCredenciales: function(){},
+    ponerClave: function(){}, quitarClave: function(){}, cerrarCandados: function(){},
+    mostrarEstadoEn: function(el){
+      try { if (el) { el.textContent = 'Sin conexión'; el.title = AVISO; } } catch (e) {}
+    }
+  };
+  function avisar(){
+    if (document.getElementById('sinSyncAviso')) return;
+    var d = document.createElement('div');
+    d.id = 'sinSyncAviso';
+    d.setAttribute('style', 'position:fixed;left:10px;right:10px;bottom:10px;z-index:99999;max-width:520px;margin:0 auto;' +
+      'background:#4a3200;color:#ffe9b8;border-radius:10px;padding:11px 15px;' +
+      'font:500 13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 10px 30px -10px rgba(0,0,0,.55)');
+    d.textContent = AVISO;
+    d.addEventListener('click', function(){ d.remove(); });
+    document.body.appendChild(d);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avisar); else avisar();
+})();
+</script>
+<script>
+(function(){
+  var capa = document.getElementById('cargando');
+  var sub  = document.getElementById('cargando-sub');
+
+  Sync.iniciar('coleccion').then(function(){
+    var s = document.createElement('script');
+    s.src = 'monedas.js?v=202611291144' + Date.now();
+    s.onload = function(){ capa.remove(); };
+    s.onerror = function(){ reintentarJS(s, 'monedas.js', sub); };
+    document.body.appendChild(s);
+  }).catch(function(err){
+    if (err.message === 'sin-credenciales') { location.href = 'index.html?volver=monedas.html'; return; }
+    capa.querySelector('.msg').textContent = 'No he podido cargar tus datos';
+    sub.innerHTML = err.message + '<br><br><a href="index.html">Volver al escritorio</a>';
+  });
+})();
+</script>
+</body>
+</html>

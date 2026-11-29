@@ -1,0 +1,170 @@
+/* ══════════════════════════════════════════════════════════════════
+   MONEDAS — la colección, euros y del mundo
+   ══════════════════════════════════════════════════════════════════
+   Como una bandeja de terciopelo: por país, y dentro por año, cada
+   moneda en su hueco con el color de su metal. Se añaden a mano con
+   unos toques (país, año y valor), sin fotos.
+
+   Los datos van en «coleccion.libro.v1» = {piezas:[…], ajustes:{}}, el
+   mismo formato que la colección de antes, y sync.js los guarda en la
+   sección «coleccion» del repositorio privado.
+   ══════════════════════════════════════════════════════════════════ */
+(function(){
+var CLAVE = "coleccion.libro.v1";
+var $ = function(s){ return document.querySelector(s); };
+function esc(t){ return String(t == null ? "" : t).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+var EURO = ["Alemania","Andorra","Austria","Bélgica","Bulgaria","Chipre","Croacia","Eslovaquia","Eslovenia","España","Estonia","Finlandia","Francia","Grecia","Irlanda","Italia","Letonia","Lituania","Luxemburgo","Malta","Mónaco","Países Bajos","Portugal","San Marino","Vaticano"];
+var VALORES_EURO = [0.01,0.02,0.05,0.1,0.2,0.5,1,2];
+
+var libro = {piezas:[], ajustes:{}};
+try { libro = JSON.parse(localStorage.getItem(CLAVE) || "null") || libro; } catch(e){}
+libro.piezas = libro.piezas || []; libro.ajustes = libro.ajustes || {};
+function guardarTodo(){ localStorage.setItem(CLAVE, JSON.stringify(libro)); }
+
+var ambito = libro.ajustes.ambito || "euro", q = "";
+function uid(){ return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+function norm(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); }
+function unidad(p){ return p.unidad || p.divisa || (p.ambito === "euro" ? "euro" : ""); }
+function valorTxt(p){
+  var v = +p.valor || 0;
+  if (p.ambito === "euro" && p.tipo !== "billete") return v < 1 ? Math.round(v * 100) + " c" : v + " €";
+  if (p.ambito === "euro") return v + " €";
+  return (p.valor !== "" && p.valor != null ? p.valor : "?") + (unidad(p) ? " " + unidad(p) : "");
+}
+function metal(p){
+  if (p.ambito === "euro") { var v = +p.valor; if (v === 2) return "e2"; if (v === 1) return "e1"; if (v <= 0.05) return "cobre"; return ""; }
+  var m = (p.metal || "").toLowerCase();
+  if (/cobre|bronce/.test(m)) return "cobre"; if (/dorad|oro|lat/.test(m)) return ""; if (/bimet/.test(m)) return "e2"; return "plata";
+}
+function cuantas(p){ return +p.cantidad || 1; }
+
+function pintar(){
+  var piezas = libro.piezas.filter(function(p){ return p.tengo !== false; });
+  var tot = piezas.reduce(function(a, p){ return a + cuantas(p); }, 0);
+  var paises = {}; piezas.forEach(function(p){ paises[p.pais || "Sin país"] = 1; });
+  $("#cifras").innerHTML = '<div><b>' + tot + '</b><span>monedas</span></div><div><b>' + Object.keys(paises).length + '</b><span>países</span></div>' +
+    '<div><b>' + piezas.filter(function(p){ return p.ambito === "euro"; }).reduce(function(a, p){ return a + cuantas(p); }, 0) + '</b><span>de euro</span></div>';
+  document.querySelectorAll("#tabs button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.a === ambito)); });
+  var nq = norm(q);
+  var l = piezas.filter(function(p){
+    return (ambito === "todas" || p.ambito === ambito || (ambito === "mundo" && p.ambito !== "euro")) &&
+      (!nq || norm([p.pais, p.anio, p.notas, unidad(p), valorTxt(p)].join(" ")).indexOf(nq) >= 0);
+  });
+  var b = $("#bandeja");
+  if (!l.length) { b.innerHTML = '<div class="vacio">' + (piezas.length ? "Nada aquí con esa búsqueda." : "Todavía no hay monedas. Pulsa «Añadir una moneda».") + '</div>'; return; }
+  var porPais = {};
+  l.forEach(function(p){ (porPais[p.pais || "Sin país"] = porPais[p.pais || "Sin país"] || []).push(p); });
+  b.innerHTML = Object.keys(porPais).sort(function(a, c){ return a.localeCompare(c, "es"); }).map(function(pa){
+    var ps = porPais[pa], porAnio = {};
+    ps.forEach(function(p){ var k = p.anio || "¿?"; (porAnio[k] = porAnio[k] || []).push(p); });
+    var n = ps.reduce(function(a, p){ return a + cuantas(p); }, 0);
+    return '<div class="pais"><h3>' + esc(pa) + '<span>' + n + ' ' + (n === 1 ? "moneda" : "monedas") + '</span></h3>' +
+      Object.keys(porAnio).sort().map(function(an){
+        return '<div class="anio"><b>' + esc(an) + '</b><div class="huecos">' +
+          porAnio[an].sort(function(x, y){ return (+x.valor || 0) - (+y.valor || 0); }).map(function(p){
+            return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
+              '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
+              (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : "") + '</span>' +
+              '<small>' + esc(valorTxt(p)) + (p.notas ? " · " + esc(p.notas) : "") + '</small></button>';
+          }).join("") + '</div></div>';
+      }).join("") + '</div>';
+  }).join("");
+}
+
+/* ── ventana ── */
+function ventana(html, botones){
+  $("#dlgC").innerHTML = html; $("#dlgP").innerHTML = "";
+  botones.forEach(function(bt){
+    var x = document.createElement("button"); x.type = "button"; x.className = "btn " + (bt[1] || ""); x.textContent = bt[0];
+    x.addEventListener("click", function(){ if (bt[2]) bt[2](); }); $("#dlgP").appendChild(x);
+  });
+  if (!$("#dlg").open) $("#dlg").showModal();
+}
+function cerrar(){ $("#dlg").close(); }
+
+/* Formulario: en euros, el valor se elige con un toque */
+function formHTML(p){
+  var paises = {}; EURO.concat(libro.piezas.map(function(x){ return x.pais; })).forEach(function(x){ if (x) paises[x] = 1; });
+  return '<div class="rej">' +
+    '<label class="ancho">Es de<div class="chips" id="f_amb">' +
+      '<button type="button" class="btn sm" data-v="euro" aria-pressed="' + (p.ambito !== "mundo") + '">Euro</button>' +
+      '<button type="button" class="btn sm" data-v="mundo" aria-pressed="' + (p.ambito === "mundo") + '">Del mundo</button></div></label>' +
+    '<label>País<input id="f_pais" list="f_paises" autocomplete="off" value="' + esc(p.pais || "") + '"><datalist id="f_paises">' +
+      Object.keys(paises).sort().map(function(x){ return '<option value="' + esc(x) + '">'; }).join("") + '</datalist></label>' +
+    '<label>Año<input id="f_anio" inputmode="numeric" value="' + esc(p.anio || "") + '" placeholder="2002"></label>' +
+    '<label class="ancho" id="f_vEuro">Valor<div class="chips">' + VALORES_EURO.map(function(v){
+      return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + (v < 1 ? Math.round(v * 100) + " c" : v + " €") + '</button>'; }).join("") + '</div></label>' +
+    '<label id="f_vMundo1">Valor<input id="f_valor" inputmode="decimal" value="' + esc(p.valor == null ? "" : p.valor) + '" placeholder="25, 100…"></label>' +
+    '<label id="f_vMundo2">Moneda<input id="f_unidad" value="' + esc(p.ambito === "mundo" ? unidad(p) : "") + '" placeholder="pesetas, dólares, francos…"></label>' +
+    '<label>Cuántas tengo<input id="f_cant" type="number" min="1" value="' + esc(cuantas(p)) + '"></label>' +
+    '<label class="chk" style="align-self:end"><input type="checkbox" id="f_conm"' + (p.conmemorativa ? " checked" : "") + '> Conmemorativa</label>' +
+    '<label class="ancho">Tema o nota<input id="f_notas" value="' + esc(p.notas || "") + '" placeholder="Conmemorativa de…, ceca, estado…"></label>' +
+  '</div>';
+}
+var fAmbito = "euro", fValor = null;
+function prepararForm(p){
+  fAmbito = p.ambito === "mundo" ? "mundo" : "euro"; fValor = p.valor;
+  function ver(){
+    $("#f_vEuro").style.display = fAmbito === "euro" ? "" : "none";
+    $("#f_vMundo1").style.display = $("#f_vMundo2").style.display = fAmbito === "euro" ? "none" : "";
+    document.querySelectorAll("#f_amb button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.v === fAmbito)); });
+  }
+  document.querySelectorAll("#f_amb button").forEach(function(b){ b.addEventListener("click", function(){ fAmbito = b.dataset.v; ver(); }); });
+  document.querySelectorAll("#f_vEuro button").forEach(function(b){ b.addEventListener("click", function(){
+    fValor = +b.dataset.val; document.querySelectorAll("#f_vEuro button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); }); }); });
+  /* un país del euro elegido → euro */
+  $("#f_pais").addEventListener("change", function(){ if (EURO.indexOf(this.value.trim()) >= 0 && fAmbito !== "euro") { fAmbito = "euro"; ver(); } });
+  ver();
+}
+function leerForm(p){
+  var n = Object.assign({}, p);
+  n.ambito = fAmbito; n.pais = $("#f_pais").value.trim(); n.anio = $("#f_anio").value.replace(/\D/g, "").slice(0, 4);
+  if (fAmbito === "euro") { n.valor = fValor == null || fValor === "" ? "" : +fValor; n.unidad = "euro"; n.divisa = "Euro"; }
+  else { var v = $("#f_valor").value.replace(",", ".").trim(); n.valor = v === "" ? "" : (isNaN(+v) ? v : +v); n.unidad = $("#f_unidad").value.trim(); n.divisa = n.unidad; }
+  n.cantidad = Math.max(1, +$("#f_cant").value || 1); n.notas = $("#f_notas").value.trim(); n.conmemorativa = $("#f_conm").checked;
+  n.tipo = p.tipo || "moneda"; n.tengo = true;
+  return n;
+}
+function aviso(t){ var a = $("#aviso"); a.textContent = t; a.style.display = t ? "block" : "none"; clearTimeout(aviso.t); if (t) aviso.t = setTimeout(function(){ aviso(""); }, 4000); }
+function guardarPieza(n){
+  if (!n.pais) { aviso("Pon de qué país es."); return false; }
+  if (n.valor === "" || n.valor == null) { aviso("Elige el valor."); return false; }
+  var i = libro.piezas.findIndex(function(x){ return x.id === n.id; });
+  if (i >= 0) libro.piezas[i] = n; else libro.piezas.push(n);
+  guardarTodo(); pintar(); return true;
+}
+function nueva(){
+  var p = {id: uid(), ambito: ambito === "mundo" ? "mundo" : "euro", tipo: "moneda", pais: libro.ajustes.ultimoPais || "", anio: "", valor: null, cantidad: 1, conmemorativa: false, notas: "", tengo: true, alta: new Date().toISOString().slice(0, 10)};
+  ventana('<h2 style="font-size:24px">Añadir una moneda</h2>' + formHTML(p) + '<div class="ya" id="f_ya" style="display:none"></div>',
+    [["Cancelar", "", cerrar],
+     ["Guardar y otra", "", function(){ var n = leerForm(p); if (sumarOGuardar(n)) { libro.ajustes.ultimoPais = n.pais; guardarTodo(); nueva(); aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio); } }],
+     ["Guardar", "fuerte", function(){ var n = leerForm(p); if (sumarOGuardar(n)) { libro.ajustes.ultimoPais = n.pais; guardarTodo(); cerrar(); } }]]);
+  prepararForm(p);
+  $("#f_pais").focus();
+}
+/* Si ya está esa (país, año, valor y conmemorativa), se suma a la que hay */
+function sumarOGuardar(n){
+  var ya = libro.piezas.find(function(x){ return x.id !== n.id && norm(x.pais) === norm(n.pais) && String(x.anio) === String(n.anio) &&
+    +x.valor === +n.valor && !!x.conmemorativa === !!n.conmemorativa && norm(x.notas) === norm(n.notas); });
+  if (ya) { ya.cantidad = cuantas(ya) + n.cantidad; guardarTodo(); pintar(); aviso("Ya la tenías: ahora tienes " + ya.cantidad); return true; }
+  return guardarPieza(n);
+}
+function ficha(id){
+  var p = libro.piezas.find(function(x){ return x.id === id; }); if (!p) return;
+  ventana('<h2 style="font-size:24px">' + esc(p.pais || "Moneda") + ' ' + esc(p.anio || "") + '</h2>' + formHTML(p),
+    [["Borrar", "malo", function(){
+        ventana('<p style="font-size:17px">¿Borrar ' + esc(valorTxt(p)) + ' de ' + esc(p.pais) + ' ' + esc(p.anio) + '?</p>',
+          [["No", "", function(){ ficha(id); }], ["Sí, borrar", "fuerte", function(){
+            libro.piezas = libro.piezas.filter(function(x){ return x.id !== id; }); guardarTodo(); pintar(); cerrar(); }]]); }],
+     ["Cerrar", "", cerrar],
+     ["Guardar", "fuerte", function(){ if (guardarPieza(leerForm(p))) cerrar(); }]]);
+  prepararForm(p);
+}
+
+/* ── eventos ── */
+$("#tabs").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; ambito = b.dataset.a; libro.ajustes.ambito = ambito; pintar(); });
+var tq; $("#busca").addEventListener("input", function(e){ clearTimeout(tq); tq = setTimeout(function(){ q = e.target.value; pintar(); }, 180); });
+$("#bandeja").addEventListener("click", function(e){ var h = e.target.closest(".hueco"); if (h) ficha(h.dataset.id); });
+$("#manoBtn").addEventListener("click", nueva);
+pintar();
+})();

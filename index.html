@@ -20,6 +20,7 @@
     --pedidos:#b0c96b; --pedidos-tenue:#242b1499;
     --vacaciones:#e59ad0; --vacaciones-tenue:#2e162699;
     --recetas:#f0a48c; --recetas-tenue:#33191299;
+    --monedas:#d9b866; --monedas-tenue:#2e271299;
     --agenda:#8ed3ad; --agenda-tenue:#13291f99;
   --libros:#e3c088; --libros-tenue:#2b221499;
   --hojas:#8fbbe6; --hojas-tenue:#16222f99;
@@ -45,6 +46,7 @@
     --pedidos:#4f6321; --pedidos-tenue:#e8eed7;
     --vacaciones:#8e3070; --vacaciones-tenue:#f6e6f1;
     --recetas:#a8442c; --recetas-tenue:#f7e6e0;
+    --monedas:#1d5a46; --monedas-tenue:#e1eee8;
     --agenda:#2f6b52; --agenda-tenue:#e2efe8;
   --libros:#6b4f2a; --libros-tenue:#f2e9dc;
   --hojas:#2c5a86; --hojas-tenue:#e2ebf4;
@@ -177,6 +179,7 @@
   .p-pedidos{--tono:var(--pedidos)}
   .p-vacaciones{--tono:var(--vacaciones)}
   .p-recetas{--tono:var(--recetas)}
+  .p-monedas{--tono:var(--monedas)}
   .p-agenda{--tono:var(--agenda)}
   .p-libros{--tono:var(--libros)}
   .p-hojas{--tono:var(--hojas)}
@@ -559,6 +562,22 @@
         <div class="entrar">Abrir <span class="flecha">&rarr;</span></div>
       </a>
 
+      <a class="puerta p-monedas" data-app="monedas" href="monedas.html">
+        <span class="rotulo">Colección</span>
+        <h2>Monedas</h2>
+        <p class="que">Euros y del mundo, cada una en su sitio por país, año y valor.</p>
+        <div class="cifra">
+          <span class="n" id="d-mon-total">&mdash;</span>
+          <span class="u">monedas</span>
+        </div>
+        <div class="tira">
+          <div class="celda"><span class="k">Países</span><span class="v" id="d-mon-paises">—</span></div>
+          <div class="celda"><span class="k">De euro</span><span class="v" id="d-mon-euro">—</span></div>
+          <div class="celda"><span class="k">Del mundo</span><span class="v" id="d-mon-mundo">—</span></div>
+        </div>
+        <div class="entrar">Abrir <span class="flecha">&rarr;</span></div>
+      </a>
+
       <a class="puerta p-agenda" data-app="agenda" href="agenda.html">
         <span class="rotulo">Libreta</span>
         <h2>Agenda</h2>
@@ -663,7 +682,7 @@
 
 </div>
 
-<script src="sync.js?v=202611291016"></script>
+<script src="sync.js?v=202611291144"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -680,7 +699,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202611291016' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202611291144' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -1110,12 +1129,12 @@ if (!window.Sync) (function(){
   var TARJETAS = {piso:'.p-piso', horario:'.p-resto', comanda:'.p-comanda',
                   casa:'.p-casa', caja:'.p-caja',
                   patrimonio:'.p-patrimonio', pedidos:'.p-pedidos',
-                  vacaciones:'.p-vacaciones', recetas:'.p-recetas', agenda:'.p-agenda',
+                  vacaciones:'.p-vacaciones', recetas:'.p-recetas', coleccion:'.p-monedas', agenda:'.p-agenda',
                   libros:'.p-libros', hojas:'.p-hojas', sanidad:'.p-sanidad'};
   var NOMBRES  = {piso:'Piso Soldeu', horario:'Horario Restaurante',
                   comanda:'Comanda', casa:'Casa', caja:'Caja',
                   patrimonio:'Patrimonio', pedidos:'Pedidos',
-                  vacaciones:'Vacaciones', recetas:'Recetas', agenda:'Agenda',
+                  vacaciones:'Vacaciones', recetas:'Recetas', coleccion:'Monedas', agenda:'Agenda',
                   libros:'Libros', hojas:'Hojas', sanidad:'Control sanitario'};
   var seguridad = {};
 
@@ -1152,6 +1171,7 @@ if (!window.Sync) (function(){
       pedidos: ['d-ped-productos','d-ped-pedido','d-ped-prov','d-ped-viejos'],
       vacaciones: ['d-vac-total','d-vac-gente','d-vac-gastos','d-vac-cuadre'],
       recetas: ['d-rec-total','d-rec-hoy','d-rec-1','d-rec-2'],
+      coleccion: ['d-mon-total','d-mon-paises','d-mon-euro','d-mon-mundo'],
       agenda:  ['d-ag-total','d-ag-tel','d-ag-clave','d-ag-correo'],
       libros:  ['d-lib-total','d-lib-porleer','d-lib-leidos','d-lib-prestados'],
       hojas:   ['d-hoj-total','d-hoj-fav','d-hoj-carp','d-hoj-imp'],
@@ -1473,6 +1493,17 @@ if (!window.Sync) (function(){
     pon('d-rec-2',     String(recetas.filter(function(r){ return r.tipo === 'segundo'; }).length));
   }
 
+  function resumenMonedas(seccion){
+    var libro = leer(seccion['coleccion.libro.v1'], {});
+    var ps = (libro.piezas || []).filter(function(p){ return p.tengo !== false; });
+    function n(l){ return l.reduce(function(a, p){ return a + (+p.cantidad || 1); }, 0); }
+    var paises = {}; ps.forEach(function(p){ if (p.pais) paises[p.pais] = 1; });
+    pon('d-mon-total',  String(n(ps)));
+    pon('d-mon-paises', String(Object.keys(paises).length));
+    pon('d-mon-euro',   String(n(ps.filter(function(p){ return p.ambito === 'euro'; }))));
+    pon('d-mon-mundo',  String(n(ps.filter(function(p){ return p.ambito !== 'euro'; }))));
+  }
+
   function resumenAgenda(seccion){
     var libro = leer(seccion['agenda.libro.v1'], {});
     var apuntes = libro.apuntes || [];
@@ -1531,7 +1562,7 @@ if (!window.Sync) (function(){
                    comanda: !!seg.comanda, casa: !!seg.casa, caja: !!seg.caja,
                    patrimonio: !!seg.patrimonio,
                    pedidos: !!seg.pedidos,
-                   vacaciones: !!seg.vacaciones, recetas: !!seg.recetas,
+                   vacaciones: !!seg.vacaciones, recetas: !!seg.recetas, coleccion: !!seg.coleccion,
                    agenda: !!seg.agenda, libros: !!seg.libros, hojas: !!seg.hojas,
                    sanidad: !!seg.sanidad};
       resumenPiso(datos.piso || {});
@@ -1543,6 +1574,7 @@ if (!window.Sync) (function(){
       resumenPedidos(datos.pedidos || {});
       resumenVacaciones(datos.vacaciones || {});
       resumenRecetas(datos.recetas || {});
+      resumenMonedas(datos.coleccion || {});
       resumenAgenda(datos.agenda || {});
       resumenLibros(datos.libros || {});
       resumenHojas(datos.hojas || {});
