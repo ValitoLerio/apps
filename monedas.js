@@ -74,8 +74,16 @@ function combo(inp, alElegir){
   inp.addEventListener("blur", function(){ setTimeout(cerrar, 150); });
   /* al entrar se marca lo que hay: lo que escribas lo sustituye */
   var recien = false;
-  inp.addEventListener("focus", function(){ recien = true; setTimeout(function(){ inp.select(); }, 0); });
+  inp.addEventListener("focus", function(){ recien = true; });
   inp.addEventListener("mouseup", function(e){ if (recien) { e.preventDefault(); inp.select(); } recien = false; });
+  /* la primera tecla al entrar borra lo que había (Safari no siempre deja marcado) */
+  var limpio = false;
+  inp.addEventListener("focus", function(){ limpio = true; });
+  inp.addEventListener("keydown", function(e){
+    if (!limpio || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") { limpio = false; if (inp.value) { inp.value = ""; if (e.key.length !== 1) { e.preventDefault(); inp.dispatchEvent(new Event("input")); } } }
+    else if (e.key !== "Shift" && e.key !== "CapsLock") limpio = false;
+  });
   inp.addEventListener("keydown", function(e){ if (e.key === "Escape") cerrar(); });
   lista.addEventListener("mousedown", function(e){ e.preventDefault(); });
   lista.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; cerrar(); alElegir(b.dataset.p); });
@@ -113,7 +121,7 @@ function pintar(){
     ps.forEach(function(p){ var k = p.anio || "¿?"; (porAnio[k] = porAnio[k] || []).push(p); });
     var n = ps.reduce(function(a, p){ return a + cuantas(p); }, 0);
     return '<div class="pais"><h3>' + esc(pa) + '<span>' + n + ' ' + (n === 1 ? "moneda" : "monedas") + '</span></h3>' +
-      Object.keys(porAnio).sort().map(function(an){
+      Object.keys(porAnio).sort(function(x, y){ return (+y || -1) - (+x || -1); }).map(function(an){
         return '<div class="anio"><b>' + esc(an) + '</b><div class="huecos">' +
           porAnio[an].sort(function(x, y){ return (+x.valor || 0) - (+y.valor || 0) || !!x.conmemorativa - !!y.conmemorativa || String(x.ceca || "").localeCompare(String(y.ceca || "")); }).map(function(p){
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
