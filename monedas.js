@@ -59,10 +59,11 @@ function paisesUsados(){
   return Object.keys(c).sort(function(a, b){ return c[b] - c[a] || nombre[a].localeCompare(nombre[b], "es"); }).map(function(k){ return nombre[k]; });
 }
 /* Flecha ▾ junto a un cuadro: despliega los países memorizados (filtra con lo escrito) */
-function combo(inp, alElegir){
+function combo(inp, alElegir, fuente){
+  fuente = fuente || paisesUsados;
   var caja = inp.parentNode, lista = document.createElement("div"); lista.className = "comboLista"; caja.appendChild(lista);
   function abrir(filtrar){
-    var t = filtrar ? norm(inp.value) : "", ps = paisesUsados().filter(function(x){ return !t || norm(x).indexOf(t) >= 0; });
+    var t = filtrar ? norm(inp.value) : "", ps = fuente().filter(function(x){ return !t || norm(x).indexOf(t) >= 0; });
     if (!ps.length) { cerrar(); return; }
     lista.innerHTML = ps.map(function(x){ return '<button type="button" data-p="' + esc(x) + '">' + esc(x) + '</button>'; }).join("");
     lista.classList.add("abierta");
@@ -176,7 +177,7 @@ function formHTML(p){
       '<button type="button" class="btn sm" data-v="euro" aria-pressed="' + (p.ambito !== "mundo") + '">Euro</button>' +
       '<button type="button" class="btn sm" data-v="mundo" aria-pressed="' + (p.ambito === "mundo") + '">Del mundo</button></div></label>' +
     '<label>País<span class="combo"><input id="f_pais" autocomplete="off" value="' + esc(p.pais || "") + '"><button type="button" class="comboFl" tabindex="-1" aria-label="Ver países">▾</button></span></label>' +
-    '<label>Año<input id="f_anio" inputmode="numeric" value="' + esc(p.anio || "") + '" placeholder="2002"></label>' +
+    '<label>Año<span class="combo"><input id="f_anio" inputmode="numeric" autocomplete="off" value="' + esc(p.anio || "") + '" placeholder="2002"><button type="button" class="comboFl" tabindex="-1" aria-label="Ver años">▾</button></span></label>' +
     '<div class="ancho dondeBox" id="f_cecaBox"><b>Ceca (la letra)</b> <span class="nota">puedes marcar varias a la vez</span>' +
       '<div class="chips" id="f_ceca" style="margin-top:6px">' + CECAS.map(function(c){
         return '<button type="button" class="btn sm" data-c="' + c + '" title="' + CECA_SITIO[c] + '" aria-pressed="' + (p.ceca === c) + '">' + c + '</button>'; }).join("") + '</div>' +
@@ -241,6 +242,12 @@ function prepararForm(p){
   $("#f_conm").addEventListener("change", verCeca);
   document.querySelectorAll("#f_vEuro button, #f_amb button").forEach(function(b){ b.addEventListener("click", function(){ setTimeout(verCeca, 0); }); });
   prepararForm.verCeca = verCeca;
+  /* Años: los que ya tienes de ese país (o de todos), de mayor a menor */
+  combo($("#f_anio"), function(x){ $("#f_anio").value = x; verCeca(); }, function(){
+    var pa = norm($("#f_pais").value), a = {};
+    libro.piezas.forEach(function(x){ if (x.anio && (!pa || norm(x.pais) === pa)) a[x.anio] = 1; });
+    return Object.keys(a).sort(function(x, y){ return +y - +x; });
+  });
   combo($("#f_pais"), function(x){ $("#f_pais").value = x; alPais(); verCeca(); $("#f_anio").focus(); });
   ver(); verCeca();
 }
