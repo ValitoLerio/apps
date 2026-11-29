@@ -2125,13 +2125,22 @@ function waText(inv){
    entonces se abría otra pestaña repetida. Un mailto: no necesita
    pestaña: abre el programa de correo y esta página se queda igual. */
 function openExternal(url, aviso){
-  var a=document.createElement("a");
-  a.href=url;
-  if(!/^mailto:/i.test(url)){ a.target="_blank"; a.rel="noopener noreferrer"; }
-  a.style.display="none";
-  document.body.appendChild(a);
-  try{ a.click(); }catch(e){ try{ window.open(url,"_blank"); }catch(e2){} }
-  a.remove();
+  /* Safari abría una pestaña en blanco («Sin título») con el enlace
+     escondido: se abre con window.open y, solo si no deja, con el enlace. */
+  var w=null;
+  if(!/^mailto:/i.test(url)){
+    try{ w=window.open(url, "_blank"); }catch(e){ w=null; }
+    if(w){ try{ w.opener=null; }catch(e){} }
+  }
+  if(!w){
+    var a=document.createElement("a");
+    a.href=url;
+    if(!/^mailto:/i.test(url)){ a.target="_blank"; a.rel="noopener"; }
+    a.style.display="none";
+    document.body.appendChild(a);
+    try{ a.click(); }catch(e){}
+    a.remove();
+  }
   if(aviso) toast(aviso);
 }
 function openMail(inv, destinosYa){
@@ -2192,8 +2201,10 @@ function enviarPorCorreo(inv, dlg){
   pedirRemitente(inv, function(){ enviarDesdeOrdenador(inv, destinos, dlg); });
 }
 function enviarDesdeOrdenador(inv, destinos, dlg){
-  downloadInvoice(inv, "pdf", {sinMenu:true});
+  /* primero el correo y luego la descarga: al revés, Safari dejaba la
+     pestaña del correo en blanco */
   openMail(inv, destinos);
+  setTimeout(function(){ downloadInvoice(inv, "pdf", {sinMenu:true}); }, 400);
   var nombre=invFilename(inv, "pdf");
   openDialog("Adjunta el PDF y envía",
     '<ol style="margin:0;padding-left:20px;line-height:1.7">'+
