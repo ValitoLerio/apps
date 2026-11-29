@@ -46,6 +46,19 @@ function dondeCorto(p){
   var t=[]; if (p.album) t.push(p.album); if (p.hoja) t.push("H" + p.hoja); if (p.pos) t.push("P" + p.pos);
   return t.join(" ");
 }
+/* Los países que ya has puesto, los más usados primero: se eligen con un toque */
+function paisesUsados(){
+  var c = {}, nombre = {};
+  libro.piezas.forEach(function(p){ if (!p.pais) return; var k = norm(p.pais); c[k] = (c[k] || 0) + cuantas(p); nombre[k] = nombre[k] || p.pais; });
+  return Object.keys(c).sort(function(a, b){ return c[b] - c[a] || nombre[a].localeCompare(nombre[b], "es"); }).slice(0, 16).map(function(k){ return nombre[k]; });
+}
+/* «ESPAÑA», «españa» o «Espana» se guardan como el que ya existe */
+function paisBueno(t){
+  t = String(t || "").trim(); if (!t) return t; var k = norm(t);
+  var todos = paisesUsados().concat(EURO);
+  for (var i = 0; i < todos.length; i++) if (norm(todos[i]) === k) return todos[i];
+  return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+}
 function albumes(){ var a={}; libro.piezas.forEach(function(p){ if (p.album) a[p.album]=1; }); return Object.keys(a).sort(function(x,y){ return x.localeCompare(y,"es",{numeric:true}); }); }
 
 function pintar(){
@@ -124,6 +137,8 @@ function formHTML(p){
     '<label>País<input id="f_pais" list="f_paises" autocomplete="off" value="' + esc(p.pais || "") + '"><datalist id="f_paises">' +
       Object.keys(paises).sort().map(function(x){ return '<option value="' + esc(x) + '">'; }).join("") + '</datalist></label>' +
     '<label>Año<input id="f_anio" inputmode="numeric" value="' + esc(p.anio || "") + '" placeholder="2002"></label>' +
+    (paisesUsados().length ? '<div class="ancho chips" id="f_paisChips">' + paisesUsados().map(function(x){
+      return '<button type="button" class="btn sm" data-pais="' + esc(x) + '" aria-pressed="' + (norm(x) === norm(p.pais)) + '">' + esc(x) + '</button>'; }).join("") + '</div>' : "") +
     '<label class="ancho" id="f_vEuro">Valor<div class="chips">' + VALORES_EURO.map(function(v){
       return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + (v < 1 ? Math.round(v * 100) + " c" : v + " €") + '</button>'; }).join("") + '</div></label>' +
     '<label id="f_vMundo1">Valor<input id="f_valor" inputmode="decimal" value="' + esc(p.valor == null ? "" : p.valor) + '" placeholder="25, 100…"></label>' +
@@ -151,12 +166,18 @@ function prepararForm(p){
   document.querySelectorAll("#f_vEuro button").forEach(function(b){ b.addEventListener("click", function(){
     fValor = +b.dataset.val; document.querySelectorAll("#f_vEuro button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); }); }); });
   /* un país del euro elegido → euro */
-  $("#f_pais").addEventListener("change", function(){ if (EURO.indexOf(this.value.trim()) >= 0 && fAmbito !== "euro") { fAmbito = "euro"; ver(); } });
+  function alPais(){
+    var v = paisBueno($("#f_pais").value);
+    if (EURO.some(function(x){ return norm(x) === norm(v); }) && fAmbito !== "euro") { fAmbito = "euro"; ver(); }
+    document.querySelectorAll("#f_paisChips button").forEach(function(b){ b.setAttribute("aria-pressed", String(norm(b.dataset.pais) === norm(v))); });
+  }
+  $("#f_pais").addEventListener("change", alPais);
+  document.querySelectorAll("#f_paisChips button").forEach(function(b){ b.addEventListener("click", function(){ $("#f_pais").value = b.dataset.pais; alPais(); $("#f_anio").focus(); }); });
   ver();
 }
 function leerForm(p){
   var n = Object.assign({}, p);
-  n.ambito = fAmbito; n.pais = $("#f_pais").value.trim(); n.anio = $("#f_anio").value.replace(/\D/g, "").slice(0, 4);
+  n.ambito = fAmbito; n.pais = paisBueno($("#f_pais").value); n.anio = $("#f_anio").value.replace(/\D/g, "").slice(0, 4);
   if (fAmbito === "euro") { n.valor = fValor == null || fValor === "" ? "" : +fValor; n.unidad = "euro"; n.divisa = "Euro"; }
   else { var v = $("#f_valor").value.replace(",", ".").trim(); n.valor = v === "" ? "" : (isNaN(+v) ? v : +v); n.unidad = $("#f_unidad").value.trim(); n.divisa = n.unidad; }
   n.cantidad = Math.max(1, +$("#f_cant").value || 1); n.notas = $("#f_notas").value.trim(); n.conmemorativa = $("#f_conm").checked;
@@ -181,7 +202,7 @@ function nueva(){
      ["Guardar y otra", "", function(){ var n = leerForm(p); if (sumarOGuardar(n)) { recordar(n); guardarTodo(); nueva(); aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio); } }],
      ["Guardar", "fuerte", function(){ var n = leerForm(p); if (sumarOGuardar(n)) { recordar(n); guardarTodo(); cerrar(); } }]]);
   prepararForm(p);
-  $("#f_pais").focus();
+  if (p.pais) $("#f_anio").focus(); else $("#f_pais").focus();
 }
 function recordar(n){ var aj = libro.ajustes; aj.ultimoPais = n.pais; aj.ultimoAlbum = n.album; aj.ultimaHoja = n.hoja; aj.ultimaPos = n.pos; }
 /* Si ya está esa (país, año, valor y conmemorativa) y en el mismo sitio, se suma a la que hay */
