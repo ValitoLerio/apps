@@ -52,7 +52,25 @@ function dondeCorto(p){
 function paisesUsados(){
   var c = {}, nombre = {};
   libro.piezas.forEach(function(p){ if (!p.pais) return; var k = norm(p.pais); c[k] = (c[k] || 0) + cuantas(p); nombre[k] = nombre[k] || p.pais; });
-  return Object.keys(c).sort(function(a, b){ return c[b] - c[a] || nombre[a].localeCompare(nombre[b], "es"); }).slice(0, 16).map(function(k){ return nombre[k]; });
+  return Object.keys(c).sort(function(a, b){ return c[b] - c[a] || nombre[a].localeCompare(nombre[b], "es"); }).map(function(k){ return nombre[k]; });
+}
+/* Flecha ▾ junto a un cuadro: despliega los países memorizados (filtra con lo escrito) */
+function combo(inp, alElegir){
+  var caja = inp.parentNode, lista = document.createElement("div"); lista.className = "comboLista"; caja.appendChild(lista);
+  function abrir(filtrar){
+    var t = filtrar ? norm(inp.value) : "", ps = paisesUsados().filter(function(x){ return !t || norm(x).indexOf(t) >= 0; });
+    if (!ps.length) { cerrar(); return; }
+    lista.innerHTML = ps.map(function(x){ return '<button type="button" data-p="' + esc(x) + '">' + esc(x) + '</button>'; }).join("");
+    lista.classList.add("abierta");
+  }
+  function cerrar(){ lista.classList.remove("abierta"); }
+  caja.querySelector(".comboFl").addEventListener("mousedown", function(e){ e.preventDefault(); });
+  caja.querySelector(".comboFl").addEventListener("click", function(){ if (lista.classList.contains("abierta")) cerrar(); else { abrir(false); inp.focus(); } });
+  inp.addEventListener("input", function(){ if (inp.value) abrir(true); else cerrar(); });
+  inp.addEventListener("blur", function(){ setTimeout(cerrar, 150); });
+  inp.addEventListener("keydown", function(e){ if (e.key === "Escape") cerrar(); });
+  lista.addEventListener("mousedown", function(e){ e.preventDefault(); });
+  lista.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; cerrar(); alElegir(b.dataset.p); });
 }
 /* «ESPAÑA», «españa» o «Espana» se guardan como el que ya existe */
 function paisBueno(t){
@@ -139,11 +157,8 @@ function formHTML(p){
     '<label class="ancho">Es de<div class="chips" id="f_amb">' +
       '<button type="button" class="btn sm" data-v="euro" aria-pressed="' + (p.ambito !== "mundo") + '">Euro</button>' +
       '<button type="button" class="btn sm" data-v="mundo" aria-pressed="' + (p.ambito === "mundo") + '">Del mundo</button></div></label>' +
-    '<label>País<input id="f_pais" list="f_paises" autocomplete="off" value="' + esc(p.pais || "") + '"><datalist id="f_paises">' +
-      Object.keys(paises).sort().map(function(x){ return '<option value="' + esc(x) + '">'; }).join("") + '</datalist></label>' +
+    '<label>País<span class="combo"><input id="f_pais" autocomplete="off" value="' + esc(p.pais || "") + '"><button type="button" class="comboFl" tabindex="-1" aria-label="Ver países">▾</button></span></label>' +
     '<label>Año<input id="f_anio" inputmode="numeric" value="' + esc(p.anio || "") + '" placeholder="2002"></label>' +
-    (paisesUsados().length ? '<div class="ancho chips" id="f_paisChips">' + paisesUsados().map(function(x){
-      return '<button type="button" class="btn sm" data-pais="' + esc(x) + '" aria-pressed="' + (norm(x) === norm(p.pais)) + '">' + esc(x) + '</button>'; }).join("") + '</div>' : "") +
     '<label class="ancho" id="f_vEuro">Valor<div class="chips">' + VALORES_EURO.map(function(v){
       return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + (v < 1 ? Math.round(v * 100) + " c" : v + " €") + '</button>'; }).join("") + '</div></label>' +
     '<label id="f_vMundo1">Valor<input id="f_valor" inputmode="decimal" value="' + esc(p.valor == null ? "" : p.valor) + '" placeholder="25, 100…"></label>' +
@@ -184,10 +199,9 @@ function prepararForm(p){
   function alPais(){
     var v = paisBueno($("#f_pais").value);
     if (EURO.some(function(x){ return norm(x) === norm(v); }) && fAmbito !== "euro") { fAmbito = "euro"; ver(); }
-    document.querySelectorAll("#f_paisChips button").forEach(function(b){ b.setAttribute("aria-pressed", String(norm(b.dataset.pais) === norm(v))); });
   }
   $("#f_pais").addEventListener("change", alPais);
-  document.querySelectorAll("#f_paisChips button").forEach(function(b){ b.addEventListener("click", function(){ $("#f_pais").value = b.dataset.pais; alPais(); $("#f_anio").focus(); }); });
+  combo($("#f_pais"), function(x){ $("#f_pais").value = x; alPais(); $("#f_anio").focus(); });
   ver();
 }
 function leerForm(p){
@@ -246,6 +260,7 @@ function ficha(id){
 
 /* ── eventos ── */
 $("#tabs").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; ambito = b.dataset.a; libro.ajustes.ambito = ambito; pintar(); });
+combo($("#busca"), function(x){ $("#busca").value = x; q = x; if (ambito === "euro" || ambito === "mundo") ambito = "todas"; pintar(); });
 var tq; $("#busca").addEventListener("input", function(e){ clearTimeout(tq); tq = setTimeout(function(){ q = e.target.value; pintar(); }, 180); });
 $("#bandeja").addEventListener("click", function(e){ var h = e.target.closest(".hueco"); if (h) ficha(h.dataset.id); });
 $("#manoBtn").addEventListener("click", nueva);
