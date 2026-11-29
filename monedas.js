@@ -19,6 +19,8 @@ var CECAS = ["A","D","F","G","J"];
 var CECA_SITIO = {A:"Berlín",D:"Múnich",F:"Stuttgart",G:"Karlsruhe",J:"Hamburgo"};
 function conCeca(pais, amb){ return amb !== "mundo" && norm(pais) === "alemania"; }
 var VALORES_EURO = [0.01,0.02,0.05,0.1,0.2,0.5,1,2];
+/* De colección (España y otros): 5 €, 10 €, 30 €, 40 €… */
+var VALORES_COLE = [5,10,12,20,25,30,40,50,100,200,400];
 
 var libro = {piezas:[], ajustes:{}};
 try { libro = JSON.parse(localStorage.getItem(CLAVE) || "null") || libro; } catch(e){}
@@ -31,12 +33,12 @@ function norm(t){ return String(t || "").toLowerCase().normalize("NFD").replace(
 function unidad(p){ return p.unidad || p.divisa || (p.ambito === "euro" ? "euro" : ""); }
 function valorTxt(p){
   var v = +p.valor || 0;
-  if (p.ambito === "euro" && p.tipo !== "billete") return v < 1 ? Math.round(v * 100) + " c" : v + " €";
+  if (p.ambito === "euro" && p.tipo !== "billete") return v < 1 ? Math.round(v * 100) + " c" : String(v).replace(".", ",") + " €";
   if (p.ambito === "euro") return v + " €";
   return (p.valor !== "" && p.valor != null ? p.valor : "?") + (unidad(p) ? " " + unidad(p) : "");
 }
 function metal(p){
-  if (p.ambito === "euro") { var v = +p.valor; if (v === 2) return "e2"; if (v === 1) return "e1"; if (v <= 0.05) return "cobre"; return ""; }
+  if (p.ambito === "euro") { var v = +p.valor; if (v > 2) return "plata cole"; if (v === 2) return "e2"; if (v === 1) return "e1"; if (v <= 0.05) return "cobre"; return ""; }
   var m = (p.metal || "").toLowerCase();
   if (/cobre|bronce/.test(m)) return "cobre"; if (/dorad|oro|lat/.test(m)) return ""; if (/bimet/.test(m)) return "e2"; return "plata";
 }
@@ -183,7 +185,11 @@ function formHTML(p){
         return '<button type="button" class="btn sm" data-c="' + c + '" title="' + CECA_SITIO[c] + '" aria-pressed="' + (p.ceca === c) + '">' + c + '</button>'; }).join("") + '</div>' +
       '<div id="f_cecaFalta" class="nota" style="margin-top:6px"></div></div>' +
     '<label class="ancho" id="f_vEuro">Valor<div class="chips">' + VALORES_EURO.map(function(v){
-      return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + (v < 1 ? Math.round(v * 100) + " c" : v + " €") + '</button>'; }).join("") + '</div></label>' +
+      return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + (v < 1 ? Math.round(v * 100) + " c" : v + " €") + '</button>'; }).join("") + '</div>' +
+      '<div class="nota" style="margin:10px 0 6px">De colección</div><div class="chips">' + VALORES_COLE.map(function(v){
+      return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + v + ' €</button>'; }).join("") +
+      '<input id="f_vOtro" inputmode="decimal" autocomplete="off" placeholder="Otro €" style="width:96px" value="' +
+        (p.ambito !== "mundo" && p.valor !== "" && p.valor != null && VALORES_EURO.concat(VALORES_COLE).indexOf(+p.valor) < 0 ? esc(p.valor) : "") + '"></div></label>' +
     '<label id="f_vMundo1">Valor<input id="f_valor" inputmode="decimal" value="' + esc(p.valor == null ? "" : p.valor) + '" placeholder="25, 100…"></label>' +
     '<label id="f_vMundo2">Moneda<input id="f_unidad" value="' + esc(p.ambito === "mundo" ? unidad(p) : "") + '" placeholder="pesetas, dólares, francos…"></label>' +
     '<label>Cuántas tengo<input id="f_cant" type="number" min="1" value="' + esc(cuantas(p)) + '"></label>' +
@@ -217,7 +223,10 @@ function prepararForm(p){
   }
   document.querySelectorAll("#f_amb button").forEach(function(b){ b.addEventListener("click", function(){ fAmbito = b.dataset.v; ver(); }); });
   document.querySelectorAll("#f_vEuro button").forEach(function(b){ b.addEventListener("click", function(){
-    fValor = +b.dataset.val; document.querySelectorAll("#f_vEuro button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); }); }); });
+    fValor = +b.dataset.val; $("#f_vOtro").value = ""; document.querySelectorAll("#f_vEuro button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); }); }); });
+  $("#f_vOtro").addEventListener("input", function(){
+    var v = this.value.replace(",", ".").replace(/[^\d.]/g, ""); if (v === "") return;
+    fValor = +v; document.querySelectorAll("#f_vEuro button").forEach(function(o){ o.setAttribute("aria-pressed", "false"); }); verCeca(); });
   /* un país del euro elegido → euro */
   function alPais(){
     var v = paisBueno($("#f_pais").value);
