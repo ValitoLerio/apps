@@ -3758,6 +3758,7 @@ function irASemanaActual(){
       caja.scrollLeft = Math.max(0, th.offsetLeft - ancho);
     });
   };
+  window._irSemana = Date.now();
   hacer(); setTimeout(hacer, 120);   /* otra vez cuando ya ha pintado todo */
 }
 window.addEventListener('resize', function(){ pegarCabeceras(); });
@@ -6524,3 +6525,48 @@ function recDeshacerYa(){
   document.getElementById('recov').classList.remove('show');
   toast('Recuperación deshecha');
 }
+
+// ================================================================
+// LA PANTALLA QUIETA AL CAMBIAR ALGO
+// ================================================================
+/* Cada cambio vuelve a pintar los cuadros y la pagina daba saltos: los
+   cuadros se quedaban un momento vacios y todo se movia. Antes de pintar
+   se apunta donde estaba la pagina y cada cuadro que se desliza, y
+   despues se deja todo exactamente igual. */
+(function(){
+  var dentro = 0;
+  function apuntar(){
+    var cajas = [];
+    document.querySelectorAll('div, section, main').forEach(function(el){
+      if (el.scrollLeft || el.scrollTop) cajas.push({el:el, id:el.id, x:el.scrollLeft, y:el.scrollTop});
+    });
+    return {x:window.scrollX, y:window.scrollY, cajas:cajas};
+  }
+  function dejar(a){
+    if (window._irSemana && Date.now() - window._irSemana < 600) return;   /* al abrir manda la semana de hoy */
+    a.cajas.forEach(function(c){
+      var el = document.body.contains(c.el) ? c.el : (c.id ? document.getElementById(c.id) : null);
+      if (!el) return;
+      if (el.scrollLeft !== c.x) el.scrollLeft = c.x;
+      if (el.scrollTop !== c.y) el.scrollTop = c.y;
+    });
+    if (window.scrollX !== a.x || window.scrollY !== a.y) window.scrollTo(a.x, a.y);
+  }
+  function quieto(fn){
+    return function(){
+      if (dentro) return fn.apply(this, arguments);
+      dentro++;
+      var a = apuntar(), r;
+      try { r = fn.apply(this, arguments); }
+      finally {
+        dentro--;
+        dejar(a);
+        requestAnimationFrame(function(){ dejar(a); });
+      }
+      return r;
+    };
+  }
+  ['renderAll','renderTable','renderCov','renderHours','renderAusencias','renderVacaciones','renderStats','renderNav','pegarCabeceras']
+    .forEach(function(n){ if (typeof window[n] === 'function') window[n] = quieto(window[n]); });
+})();
+
