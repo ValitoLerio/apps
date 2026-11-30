@@ -315,15 +315,24 @@ function prepararForm(p){
   if (dlg && !dlg._repe) { dlg._repe = 1; dlg.addEventListener("input", function(){ rep(); }); dlg.addEventListener("change", function(){ rep(); }); dlg.addEventListener("click", function(e){ if (e.target.closest("button")) rep(); }); }
   prepararForm.p = p; rep();
 }
-/* ¿Ya la tienes? Misma moneda: tipo, país, año, valor y moneda (pesos,
-   centavos…), y en las de euro la ceca y el tema si es conmemorativa. */
-function unidadBase(u){ return norm(u).split(/\s+/)[0].replace(/(es|s)$/, ""); }
+/* ¿Ya la tienes? Misma moneda: tipo, país, valor y moneda (pesos,
+   centavos…); en las de euro también el año, la ceca y el tema si es
+   conmemorativa. En las monedas del mundo el año no cuenta. */
+/* «pesos chilenos» = «peso chileno» = «pesos»; «nuevos soles» ≠ «nuevos céntimos» */
+function unidadBase(u){ return norm(u).split(/\s+/).filter(Boolean).map(function(w){ return w.replace(/(es|s)$/, ""); }); }
+function mismaUnidad(a, b){
+  var x = unidadBase(a), y = unidadBase(b); if (!x.length || !y.length) return true;
+  for (var i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return false;
+  return true;
+}
 function iguales(a, b){
   if (esBillete(a) !== esBillete(b)) return false;
-  if (norm(a.pais) !== norm(b.pais) || String(a.anio || "") !== String(b.anio || "")) return false;
+  /* En las del mundo el año da igual: misma moneda de otro año es repetida */
+  var mundoMoneda = a.ambito !== "euro" && !esBillete(a);
+  if (norm(a.pais) !== norm(b.pais) || (!mundoMoneda && String(a.anio || "") !== String(b.anio || ""))) return false;
   if (a.valor === "" || a.valor == null || +a.valor !== +b.valor) return false;
   if ((a.ambito === "euro") !== (b.ambito === "euro")) return false;
-  if (a.ambito !== "euro" && unidadBase(unidad(a)) && unidadBase(unidad(b)) && unidadBase(unidad(a)) !== unidadBase(unidad(b))) return false;
+  if (a.ambito !== "euro" && !mismaUnidad(unidad(a), unidad(b))) return false;
   if (String(a.ceca || "") !== String(b.ceca || "")) return false;
   if (!!a.conmemorativa !== !!b.conmemorativa) return false;
   if (a.conmemorativa && a.notas && b.notas && norm(a.notas) !== norm(b.notas)) return false;
