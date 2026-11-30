@@ -6584,3 +6584,42 @@ function recDeshacerYa(){
                    'input[type="time"]{cursor:text}';
   document.head.appendChild(st);
 })();
+
+/* La ventana de editar un dia se puede mover: se coge por el titulo
+   (con el raton o con el dedo) y se lleva donde no tape lo que quieres
+   ver. */
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '#ptitle{cursor:move;user-select:none;-webkit-user-select:none;touch-action:none;padding:2px 0 4px}' +
+                   '#ptitle:after{content:"  \\2725";color:var(--text2);font-size:.7rem;opacity:.7}';
+  document.head.appendChild(st);
+  var pop, x0, y0, l0, t0, moviendo = false;
+  function empezar(e){
+    pop = document.getElementById('popup'); if (!pop) return;
+    var p = e.touches ? e.touches[0] : e;
+    var r = pop.getBoundingClientRect();
+    x0 = p.clientX; y0 = p.clientY; l0 = r.left; t0 = r.top; moviendo = true;
+    e.preventDefault();
+  }
+  function mover(e){
+    if (!moviendo) return;
+    var p = e.touches ? e.touches[0] : e;
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var l = Math.min(Math.max(0, l0 + p.clientX - x0), window.innerWidth - Math.min(w, 60));
+    var t = Math.min(Math.max(0, t0 + p.clientY - y0), window.innerHeight - 40);
+    pop.style.left = l + 'px'; pop.style.top = t + 'px';
+    e.preventDefault();
+  }
+  function soltar(){ moviendo = false; }
+  function enganchar(){
+    var t = document.getElementById('ptitle'); if (!t || t._mueve) return;
+    t._mueve = 1;
+    t.addEventListener('mousedown', empezar);
+    t.addEventListener('touchstart', empezar, {passive:false});
+  }
+  document.addEventListener('mousemove', mover);
+  document.addEventListener('touchmove', mover, {passive:false});
+  document.addEventListener('mouseup', soltar);
+  document.addEventListener('touchend', soltar);
+  enganchar(); setTimeout(enganchar, 500);
+})();
