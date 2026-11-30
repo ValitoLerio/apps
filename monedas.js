@@ -112,6 +112,12 @@ function paisBueno(t){
 }
 function albumes(){ var a={}; libro.piezas.forEach(function(p){ if (p.album) a[p.album]=1; }); return Object.keys(a).sort(function(x,y){ return x.localeCompare(y,"es",{numeric:true}); }); }
 
+var repeVista = libro.ajustes.repeVista === "todas" ? "todas" : "pais";
+function chipsRepe(){
+  return '<div class="chips" id="repeVista" style="margin:0 0 16px">' +
+    '<button type="button" class="btn sm" data-r="pais" aria-pressed="' + (repeVista !== "todas") + '">🌍 Por país</button>' +
+    '<button type="button" class="btn sm" data-r="todas" aria-pressed="' + (repeVista === "todas") + '">Todas</button></div>';
+}
 function pintar(){
   var piezas = libro.piezas.filter(function(p){ return p.tengo !== false; });
   var tot = piezas.filter(function(p){ return !esBillete(p); }).reduce(function(a, p){ return a + cuantas(p); }, 0);
@@ -134,13 +140,27 @@ function pintar(){
       (!nq || norm([p.pais, p.anio, p.notas, p.serie, esBillete(p) ? "billete" : "", unidad(p), valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0);
   });
   var b = $("#bandeja");
+  if (!l.length && ambito === "repe" && !nq) { b.innerHTML = '<div class="vacio">No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas».</div>'; return; }
   if (!l.length) { b.innerHTML = '<div class="vacio">' + (ambito === "caja" && !nq ? "La caja está vacía: todo colocado." : ambito === "repe" && !nq ? "No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas»." : ambito === "billetes" && !nq ? "Todavía no hay billetes. Pulsa «Añadir un billete»." : piezas.length ? "Nada aquí con esa búsqueda." : "Todavía no hay monedas. Pulsa «Añadir una moneda».") + '</div>'; return; }
   if (ambito === "album") { b.innerHTML = porAlbum(l); return; }
   /* Repetidas: primero las monedas y luego los billetes, cada uno con su título */
   if (ambito === "repe") {
     var mon = l.filter(function(p){ return !esBillete(p); }), bil = l.filter(esBillete);
+    var chips = chipsRepe();
     var tit = function(t){ return '<h2 style="font:650 22px Fraunces,serif;color:var(--brass2);margin:4px 0 12px">' + t + '</h2>'; };
-    b.innerHTML = (mon.length ? tit("🪙 Monedas repetidas") + porPaisHTML(mon) : "") +
+    /* «Todas»: todas juntas, sin separar por país (el país debajo de cada una) */
+    if (repeVista === "todas") {
+      var orden = function(x, y){ return String(x.pais || "").localeCompare(String(y.pais || ""), "es") || (+x.valor || 0) - (+y.valor || 0) || String(x.anio || "").localeCompare(String(y.anio || "")); };
+      var plano = function(ls){ return '<div class="huecos">' + ls.sort(orden).map(function(p){
+        return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
+          '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
+          (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : "") + '</span>' +
+          '<small>' + esc(p.pais || "") + (p.anio ? " " + esc(p.anio) : "") + '</small><small>' + esc(valorTxt(p)) + '</small></button>'; }).join("") + '</div>'; };
+      b.innerHTML = chips + (mon.length ? tit("🪙 Monedas repetidas (" + mon.reduce(function(a, p){ return a + cuantas(p); }, 0) + ")") + plano(mon) : "") +
+        (bil.length ? '<div style="margin-top:' + (mon.length ? 26 : 0) + 'px">' + tit("💵 Billetes repetidos (" + bil.reduce(function(a, p){ return a + cuantas(p); }, 0) + ")") + plano(bil) + '</div>' : "");
+      return;
+    }
+    b.innerHTML = chips + (mon.length ? tit("🪙 Monedas repetidas") + porPaisHTML(mon) : "") +
                   (bil.length ? '<div style="margin-top:' + (mon.length ? 26 : 0) + 'px">' + tit("💵 Billetes repetidos") + porPaisHTML(bil) + '</div>' : "");
     return;
   }
@@ -535,7 +555,10 @@ function ventanaImprimir(){
 $("#tabs").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; ambito = b.dataset.a; libro.ajustes.ambito = ambito; pintar(); });
 combo($("#busca"), function(x){ $("#busca").value = x; q = x; if (ambito === "euro" || ambito === "mundo") ambito = "todas"; pintar(); });
 var tq; $("#busca").addEventListener("input", function(e){ clearTimeout(tq); tq = setTimeout(function(){ q = e.target.value; pintar(); }, 180); });
-$("#bandeja").addEventListener("click", function(e){ var h = e.target.closest(".hueco"); if (h) ficha(h.dataset.id); });
+$("#bandeja").addEventListener("click", function(e){
+  var r = e.target.closest("#repeVista button");
+  if (r) { repeVista = r.dataset.r; libro.ajustes.repeVista = repeVista; pintar(); return; }
+  var h = e.target.closest(".hueco"); if (h) ficha(h.dataset.id); });
 $("#manoBtn").addEventListener("click", function(){ nueva(null, "moneda"); });
 /* Billetes: su pestaña, su botón y su forma (rectángulo con el color de cada billete) */
 (function(){
