@@ -6572,3 +6572,15 @@ function recDeshacerYa(){
     .forEach(function(n){ if (typeof window[n] === 'function') window[n] = quieto(window[n]); });
 })();
 
+
+/* La lista de horas que saca el ordenador al pulsar el reloj de una
+   casilla de hora tapaba media pantalla. Se quita el reloj: la hora se
+   escribe con el teclado (o con las flechas arriba/abajo) y para mover
+   media hora estan los botones -½ h y +½ h. En el movil sale su rueda
+   de siempre, que no tapa. */
+(function(){
+  var st = document.createElement('style');
+  st.textContent = 'input[type="time"]::-webkit-calendar-picker-indicator{display:none;-webkit-appearance:none}' +
+                   'input[type="time"]{cursor:text}';
+  document.head.appendChild(st);
+})();
