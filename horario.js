@@ -2604,7 +2604,7 @@ function renderCov() {
   dias.forEach(function(dia){
     var we  = dia.dow===0||dia.dow===6;
     var tod = esHoy(dia, today);
-    html += '<th style="background:'+(tod?'rgba(201,168,76,.18)':(we?'#1e1c14':'var(--surface)'))+';color:'+(tod?'var(--gold2)':(we?'var(--gold)':'var(--text2)'))+';padding:7px 4px;border:1px solid var(--border);text-align:center;min-width:38px;font-size:.7rem;white-space:nowrap">'+DC[dia.dow]+'<br><span style="font-size:.88rem;font-weight:700">'+etiquetaDia(dia, curM)+'</span></th>';
+    html += '<th data-cy="'+dia.y+'" data-cm="'+dia.m+'" data-cd="'+dia.d+'" style="background:'+(tod?'rgba(201,168,76,.18)':(we?'#1e1c14':'var(--surface)'))+';color:'+(tod?'var(--gold2)':(we?'var(--gold)':'var(--text2)'))+';padding:7px 4px;border:1px solid var(--border);text-align:center;min-width:38px;font-size:.7rem;white-space:nowrap">'+DC[dia.dow]+'<br><span style="font-size:.88rem;font-weight:700">'+etiquetaDia(dia, curM)+'</span></th>';
   });
   html += '</tr></thead><tbody>';
   SLOTS.forEach(function(slot, si){
@@ -6682,3 +6682,32 @@ function recDeshacerYa(){
     };
   }
 })();
+
+/* «Personal trabajando dia a dia» va solo debajo del cuadrante: cuando
+   el cuadrante se mueve de lado, este se coloca en los mismos dias, asi
+   cada semana queda encima de sus horas. Si lo mueves tu a mano, se
+   respeta un rato y luego vuelve a seguir al cuadrante. */
+(function(){
+  var aMano = 0;
+  function cajaCov(){ var t = document.getElementById('covtbl'); return t ? t.parentNode : null; }
+  function seguir(){
+    var sa = document.getElementById('sarea'), cc = cajaCov();
+    if (!sa || !cc || Date.now() - aMano < 4000) return;
+    var ths = sa.querySelectorAll('th[data-cold]'); if (!ths.length) return;
+    var primera = sa.querySelector('tr') && sa.querySelector('tr').firstElementChild;
+    var izq = sa.scrollLeft + (primera ? primera.offsetWidth : 0) - 4, th = null;
+    for (var i = 0; i < ths.length; i++) { if (ths[i].offsetLeft >= izq) { th = ths[i]; break; } }
+    if (!th) return;
+    var c = cc.querySelector('th[data-cy="' + th.dataset.coly + '"][data-cm="' + th.dataset.colm + '"][data-cd="' + th.dataset.cold + '"]');
+    if (!c) return;
+    var hora = cc.querySelector('th'), x = Math.max(0, c.offsetLeft - (hora ? hora.offsetWidth : 0) - 2);
+    if (Math.abs(cc.scrollLeft - x) > 2) { cc._yo = 1; cc.scrollLeft = x; }
+  }
+  function enganchar(){
+    var sa = document.getElementById('sarea'), cc = cajaCov();
+    if (sa && !sa._sigue) { sa._sigue = 1; sa.addEventListener('scroll', function(){ aMano = 0; seguir(); }, {passive:true}); }
+    if (cc && !cc._sigue) { cc._sigue = 1; cc.addEventListener('scroll', function(){ if (cc._yo) { cc._yo = 0; return; } aMano = Date.now(); }, {passive:true}); }
+  }
+  setInterval(function(){ enganchar(); seguir(); }, 400);
+})();
+
