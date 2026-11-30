@@ -120,7 +120,10 @@ function pintar(){
   $("#cifras").innerHTML = '<div><b>' + tot + '</b><span>monedas</span></div>' + (totB ? '<div><b>' + totB + '</b><span>' + (totB === 1 ? 'billete' : 'billetes') + '</span></div>' : '') + '<div><b>' + Object.keys(paises).length + '</b><span>países</span></div>' +
     '<div><b>' + piezas.filter(function(p){ return p.ambito === "euro"; }).reduce(function(a, p){ return a + cuantas(p); }, 0) + '</b><span>de euro</span></div>' +
     '<div><b>' + piezas.filter(function(p){ return p.caja; }).reduce(function(a, p){ return a + cuantas(p); }, 0) + '</b><span>en la caja</span></div>' +
-    (function(){ var r = piezas.filter(function(p){ return p.repe; }).reduce(function(a, p){ return a + cuantas(p); }, 0); return r ? '<div><b>' + r + '</b><span>repetidas</span></div>' : ''; })();
+    (function(){ var r = piezas.filter(function(p){ return p.repe; }), m = 0, bb = 0;
+      r.forEach(function(p){ if (esBillete(p)) bb += cuantas(p); else m += cuantas(p); });
+      return (m ? '<div><b>' + m + '</b><span>' + (m === 1 ? 'moneda repetida' : 'monedas repetidas') + '</span></div>' : '') +
+             (bb ? '<div><b>' + bb + '</b><span>' + (bb === 1 ? 'billete repetido' : 'billetes repetidos') + '</span></div>' : ''); })();
   document.querySelectorAll("#tabs button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.a === ambito)); });
   var nq = norm(q);
   var l = piezas.filter(function(p){
@@ -133,9 +136,20 @@ function pintar(){
   var b = $("#bandeja");
   if (!l.length) { b.innerHTML = '<div class="vacio">' + (ambito === "caja" && !nq ? "La caja está vacía: todo colocado." : ambito === "repe" && !nq ? "No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas»." : ambito === "billetes" && !nq ? "Todavía no hay billetes. Pulsa «Añadir un billete»." : piezas.length ? "Nada aquí con esa búsqueda." : "Todavía no hay monedas. Pulsa «Añadir una moneda».") + '</div>'; return; }
   if (ambito === "album") { b.innerHTML = porAlbum(l); return; }
+  /* Repetidas: primero las monedas y luego los billetes, cada uno con su título */
+  if (ambito === "repe") {
+    var mon = l.filter(function(p){ return !esBillete(p); }), bil = l.filter(esBillete);
+    var tit = function(t){ return '<h2 style="font:650 22px Fraunces,serif;color:var(--brass2);margin:4px 0 12px">' + t + '</h2>'; };
+    b.innerHTML = (mon.length ? tit("🪙 Monedas repetidas") + porPaisHTML(mon) : "") +
+                  (bil.length ? '<div style="margin-top:' + (mon.length ? 26 : 0) + 'px">' + tit("💵 Billetes repetidos") + porPaisHTML(bil) + '</div>' : "");
+    return;
+  }
+  b.innerHTML = porPaisHTML(l);
+}
+function porPaisHTML(l){
   var porPais = {};
   l.forEach(function(p){ (porPais[p.pais || "Sin país"] = porPais[p.pais || "Sin país"] || []).push(p); });
-  b.innerHTML = Object.keys(porPais).sort(function(a, c){ return a.localeCompare(c, "es"); }).map(function(pa){
+  return Object.keys(porPais).sort(function(a, c){ return a.localeCompare(c, "es"); }).map(function(pa){
     var ps = porPais[pa], porAnio = {};
     ps.forEach(function(p){ var k = p.anio || "¿?"; (porAnio[k] = porAnio[k] || []).push(p); });
     return '<div class="pais"><h3>' + esc(pa) + '<span>' + cuentaTxt(ps) + '</span></h3>' +
