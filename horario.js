@@ -199,8 +199,24 @@ function autoS(m)       { return VERANO.indexOf(m) >= 0 ? 'verano' : 'invierno';
    (se cierra a la 1, nadie hasta las 3). Acepta Date o {y,m,d}. */
 function temporadaDia(f){
   var d = f instanceof Date ? f : new Date(f.y, f.m, f.d);
+  var x = temporadaPorFecha(d); if (x) return x;
   var mh = mesDeFecha(d);
   return temporadaMes(mh.y, mh.m);
+}
+/* Cambios de temporada a mitad de un mes del horario: se guardan en
+   temporadas como 'd:AAAA-MM-DD'. Mandan desde ese dia hasta el final de
+   ese mes del horario; el mes siguiente ya lleva la suya. El invierno
+   2026-27 empieza el sabado 5 de diciembre de 2026. */
+function temporadaPorFecha(d){
+  var mh = mesDeFecha(d), mejor = null, mejorF = null;
+  Object.keys(temporadas).forEach(function(k){
+    if (k.indexOf('d:') !== 0) return;
+    var t = k.slice(2).split('-'), fk = new Date(+t[0], +t[1] - 1, +t[2]);
+    if (fk > d) return;
+    var mk = mesDeFecha(fk); if (mk.y !== mh.y || mk.m !== mh.m) return;
+    if (!mejorF || fk > mejorF) { mejorF = fk; mejor = temporadas[k]; }
+  });
+  return (mejor === 'verano' || mejor === 'invierno') ? mejor : null;
 }
 /* La temporada la pone Lito con los botones Verano / Invierno, y se
    queda guardada para ese mes del horario. Un mes en el que no la ha
@@ -209,6 +225,13 @@ function temporadaDia(f){
    nunca ha puesto ninguna antes, se usa la de siempre por meses. */
 var temporadas = {};
 try { var _t = localStorage.getItem('rtemp'); if (_t) { var _p = JSON.parse(_t); if (_p && typeof _p === 'object') temporadas = _p; } } catch(e){}
+/* Invierno desde el sabado 5/12/2026 (y el mes de diciembre entero). Una sola vez. */
+if (!temporadas._inv2026) {
+  temporadas['d:2026-12-05'] = 'invierno';
+  temporadas['2026-11'] = 'invierno';
+  temporadas._inv2026 = 1;
+  try { localStorage.setItem('rtemp', JSON.stringify(temporadas)); } catch(e){}
+}
 function temporadaMes(y, m){
   var yy = y, mm = m;
   for (var i = 0; i < 36; i++) {
@@ -3748,7 +3771,7 @@ function planEstacion(k, mes){ return k === 0 ? curS : autoS(mes); }
 /* La temporada de cada día va por el mes del horario al que pertenece:
    del 30/11 al 6/12 todo es del horario de noviembre, o sea de verano.
    En el mes que se está viendo manda lo que esté puesto arriba. */
-function planEstDia(d){ var mh = mesDeFecha(new Date(d.y, d.m, d.d)); return (mh.y === curY && mh.m === curM) ? curS : temporadaMes(mh.y, mh.m); }
+function planEstDia(d){ var xf = temporadaPorFecha(new Date(d.y, d.m, d.d)); if (xf) return xf; var mh = mesDeFecha(new Date(d.y, d.m, d.d)); return (mh.y === curY && mh.m === curM) ? curS : temporadaMes(mh.y, mh.m); }
 /* Por defecto, la primera semana que tiene algún día sin poner. */
 function planDesde(){
   var sem = planSemanasLargo();
