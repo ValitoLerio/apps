@@ -1714,7 +1714,19 @@ function aplicarPegado(){
         (turnosFuera ? ' (' + turnosFuera + ' turnos se han quitado)' : ''));
 }
 
+/* Al cambiar algo en las fiestas el cuadro se vuelve a pintar entero.
+   Se guarda donde estaba (de lado y de arriba abajo) y se deja igual:
+   que no vuelva al principio. */
 function renderVacaciones(){
+  var tbl = document.getElementById('vactbl'); if (!tbl) return renderVacaciones0();
+  var caja = tbl.parentNode, x = caja ? caja.scrollLeft : 0, yv = window.scrollY;
+  var clave = vacVista + '|' + curY + '|' + curM, igual = (renderVacaciones._clave === clave);
+  if (!igual) vacAnoScroll = null;          /* otra vista o año: a la semana de hoy */
+  renderVacaciones0();
+  renderVacaciones._clave = clave;
+  if (caja && igual) { caja.scrollLeft = x; window.scrollTo(window.scrollX, yv); }
+}
+function renderVacaciones0(){
   var tbl = document.getElementById('vactbl'); if (!tbl) return;
   var dias = diasDelMes(curY, curM);
   var hoy  = new Date();
@@ -2002,9 +2014,10 @@ function renderVacAno(tbl, all){
   if (caja && vacAnoScroll !== curY) {
     vacAnoScroll = curY;
     if (hoy.getFullYear() === curY) {
-      var antes = 0;
-      for (var mm = 0; mm < hoy.getMonth(); mm++) antes += new Date(curY, mm + 1, 0).getDate();
-      caja.scrollLeft = Math.max(0, antes * (W + 1) - 20);
+      /* La semana de hoy, desde su lunes, justo al lado de los nombres */
+      var lun = lunesDe(hoy); if (lun.getFullYear() !== curY) lun = new Date(curY, 0, 1);
+      var antes = Math.round((lun - new Date(curY, 0, 1)) / 86400000);
+      caja.scrollLeft = Math.max(0, antes * (W + 1));
     }
   }
 }
