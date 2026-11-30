@@ -184,7 +184,8 @@ function cerrar(){ $("#dlg").close(); }
 /* Formulario: en euros, el valor se elige con un toque */
 function formHTML(p){
   var paises = {}; EURO.concat(libro.piezas.map(function(x){ return x.pais; })).forEach(function(x){ if (x) paises[x] = 1; });
-  return '<div class="rej">' +
+  return '<div id="f_repe" role="status" style="display:none;margin:10px 0 4px;padding:10px 12px;border-radius:10px;font-size:15px;line-height:1.4;background:light-dark(#fff3d6,#3a2c0c);border:1px solid #e0b54a"></div>' +
+    '<div class="rej">' +
     '<label class="ancho">Es<div class="chips" id="f_tipo">' +
       '<button type="button" class="btn sm" data-t="moneda" aria-pressed="' + !esBillete(p) + '">🪙 Moneda</button>' +
       '<button type="button" class="btn sm" data-t="billete" aria-pressed="' + esBillete(p) + '">💵 Billete</button></div></label>' +
@@ -288,6 +289,36 @@ function prepararForm(p){
   });
   combo($("#f_pais"), function(x){ $("#f_pais").value = x; alPais(); verCeca(); $("#f_anio").focus(); });
   ver(); verCeca();
+  /* Aviso de repetida, al momento, según se va rellenando */
+  var rep = function(){ setTimeout(function(){ if ($("#f_repe") && prepararForm.p) verRepe(prepararForm.p); }, 0); };
+  var dlg = $("#dlgC");
+  if (dlg && !dlg._repe) { dlg._repe = 1; dlg.addEventListener("input", function(){ rep(); }); dlg.addEventListener("change", function(){ rep(); }); dlg.addEventListener("click", function(e){ if (e.target.closest("button")) rep(); }); }
+  prepararForm.p = p; rep();
+}
+/* ¿Ya la tienes? Misma moneda: tipo, país, año, valor y moneda (pesos,
+   centavos…), y en las de euro la ceca y el tema si es conmemorativa. */
+function unidadBase(u){ return norm(u).split(/\s+/)[0].replace(/(es|s)$/, ""); }
+function iguales(a, b){
+  if (esBillete(a) !== esBillete(b)) return false;
+  if (norm(a.pais) !== norm(b.pais) || String(a.anio || "") !== String(b.anio || "")) return false;
+  if (a.valor === "" || a.valor == null || +a.valor !== +b.valor) return false;
+  if ((a.ambito === "euro") !== (b.ambito === "euro")) return false;
+  if (a.ambito !== "euro" && unidadBase(unidad(a)) && unidadBase(unidad(b)) && unidadBase(unidad(a)) !== unidadBase(unidad(b))) return false;
+  if (String(a.ceca || "") !== String(b.ceca || "")) return false;
+  if (!!a.conmemorativa !== !!b.conmemorativa) return false;
+  if (a.conmemorativa && a.notas && b.notas && norm(a.notas) !== norm(b.notas)) return false;
+  return true;
+}
+function verRepe(p){
+  var box = $("#f_repe"); if (!box) return;
+  var n; try { n = leerForm(p); } catch(e){ return; }
+  if (!n.pais || n.valor === "" || n.valor == null) { box.style.display = "none"; return; }
+  var ya = libro.piezas.filter(function(x){ return x.id !== p.id && x.tengo !== false && iguales(n, x); });
+  if (!ya.length) { box.style.display = "none"; return; }
+  var tot = ya.reduce(function(a, x){ return a + cuantas(x); }, 0);
+  box.innerHTML = '⚠️ <b>Repetida:</b> ya tienes ' + (tot === 1 ? 'una igual' : tot + ' iguales') + ' — ' +
+    ya.map(function(x){ return '<b>' + esc(donde(x) || "sin sitio puesto") + '</b>' + (cuantas(x) > 1 ? ' (' + cuantas(x) + ')' : ''); }).join(' · ');
+  box.style.display = "";
 }
 function leerForm(p){
   var n = Object.assign({}, p);
