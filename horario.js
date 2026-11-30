@@ -4431,7 +4431,9 @@ function planRellenar(){
         var cq = gcAt(s.id, {y:fq.getFullYear(), m:fq.getMonth(), d:fq.getDate()});
         if (cq && cq.estado === 'festivo') { yaLibra = true; break; }
       }
-      if (!yaLibra && (fMov == null ? g.fest : fMov) === fecha.getDay()) { poner(s.id, dia, {estado:'festivo', nota:''}); return; }
+      /* «No libra ese día» (vuelve de vacaciones, etc.): ese día trabaja */
+      var noLibra = pets.some(function(x){ return x.t === 'trabaja'; });
+      if (!yaLibra && !noLibra && (fMov == null ? g.fest : fMov) === fecha.getDay()) { poner(s.id, dia, {estado:'festivo', nota:''}); return; }
       if (fest2Dia(g, sem) === fecha.getDay()) { poner(s.id, dia, {estado:'festivo', nota:''}); return; }
       /* Su horario propio de ese dia de la semana, tal cual */
       var pr = g.propio && g.propio[fecha.getDay()];
@@ -5384,7 +5386,7 @@ function planRevisar(){
    coincida con alguien... Solo cuentan en los días que se rellenan
    (lo que ya está puesto no se toca). */
 var PET_TIPOS = {
-  libre:'Libra ese día', noAbre:'No abre', noCierra:'No cierra',
+  libre:'Libra ese día', trabaja:'No libra ese día', noAbre:'No abre', noCierra:'No cierra',
   noMan:'No de mañana', noMed:'No de mediodía', noNoc:'No de noche',
   desde:'No entra antes de las', hasta:'Sale como tarde a las',
   noCoincide:'No coincide con', coincide:'Coincide con'
@@ -5416,7 +5418,7 @@ function petDeja(x, t, E, CIERRE){
 }
 function petFecha(iso){ if (!iso) return '?'; var d = deIso(iso); return d.getDate() + '/' + (d.getMonth() + 1); }
 function petTexto(x){
-  var t = x.t === 'libre' ? 'Libra' : (PET_TIPOS[x.t] || x.t);
+  var t = x.t === 'libre' ? 'Libra' : x.t === 'trabaja' ? 'No libra' : (PET_TIPOS[x.t] || x.t);
   if (x.t === 'desde' || x.t === 'hasta') t += ' ' + (x.h || '?');
   if (x.t === 'noCoincide' || x.t === 'coincide') t += ' ' + nombrePet(x.con);
   var c = x.cu === 'dia' ? ' el ' + petFecha(x.d1) :
