@@ -663,7 +663,10 @@ function imprimirPaginas(h, html){
       "@media print{@page{size:A4 portrait;margin:0}body.et-imprimiendo>*:not(#et-imprimir){display:none!important}"+
       "body.et-imprimiendo{background:#fff!important;margin:0}body.et-imprimiendo #et-imprimir{display:block!important}"+
       "#et-imprimir .et-pag{page-break-after:always;break-after:page}#et-imprimir .et-pag:last-child{page-break-after:auto;break-after:auto}"+
-      "#et-imprimir *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}";
+      "#et-imprimir *{-webkit-print-color-adjust:exact;print-color-adjust:exact}"+
+      /* La hoja de horarios: aunque la impresora deje sus márgenes, las
+         dos semanas van en el mismo folio (no se pasa a otro). */
+      "#et-imprimir .hor-pag{height:auto!important;min-height:0!important;padding-bottom:16mm!important;overflow:visible}}";
     document.head.appendChild(st);
   }
   document.body.classList.add("et-imprimiendo");
@@ -726,7 +729,7 @@ function horHTML(hor, soloPrimera, edit){
      márgenes, 12 de la leyenda de abajo, 6 entre las dos semanas y, por
      semana, el título (9 mm, y 8 más de botones al rellenar). Lo que
      queda, repartido entre las filas: así caben todos los nombres. */
-  var cab=9+(edit?8:0), alto=(297-20-12-6-2*cab)/2, fila=Math.max(5, Math.min(16, alto/(per.length+1)));
+  var cab=9+(edit?8:0), alto=(297-20-12-6-2*cab-18)/2, fila=Math.max(5, Math.min(16, alto/(per.length+1)));
   var letra=fila>=16?13:fila>=11?11:fila>=9?10:8;
   function bloque(s){
     return '<div style="margin-bottom:'+(s.i%2===0?6:0)+'mm">'+
@@ -746,7 +749,7 @@ function horHTML(hor, soloPrimera, edit){
   var pags=[]; for(var j=0;j<sem.length;j+=2) pags.push(sem.slice(j,j+2));   /* dos semanas por folio */
   if(soloPrimera) pags=pags.slice(0,1);
   return '<style>.hl{display:inline-block;border-bottom:.3mm solid #000;height:4mm;vertical-align:baseline}</style>'+pags.map(function(pg){
-    return '<div class="et-pag" style="width:210mm;height:297mm;padding:10mm;box-sizing:border-box;background:#fff;color:#000;position:relative">'+pg.map(bloque).join("")+
+    return '<div class="et-pag hor-pag" style="width:210mm;height:297mm;padding:10mm;box-sizing:border-box;background:#fff;color:#000;position:relative">'+pg.map(bloque).join("")+
       '<div style="position:absolute;left:10mm;right:10mm;bottom:7mm;display:flex;gap:6mm;justify-content:center;font:700 9pt Helvetica,Arial,sans-serif">'+
         Object.keys(HOR_MARCAS).map(function(k){ return '<span style="display:inline-flex;align-items:center;gap:1.5mm"><span style="display:inline-block;width:6mm;height:4.5mm;background:'+HOR_MARCAS[k].col+';border:.3mm solid #000;text-align:center;line-height:4.5mm">'+k+'</span>'+HOR_MARCAS[k].n+'</span>'; }).join("")+
       '</div></div>';
