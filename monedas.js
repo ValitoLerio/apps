@@ -332,7 +332,8 @@ function iguales(a, b){
   if (norm(a.pais) !== norm(b.pais) || (!mundoMoneda && String(a.anio || "") !== String(b.anio || ""))) return false;
   if (a.valor === "" || a.valor == null || +a.valor !== +b.valor) return false;
   if ((a.ambito === "euro") !== (b.ambito === "euro")) return false;
-  if (a.ambito !== "euro" && !mismaUnidad(unidad(a), unidad(b))) return false;
+  /* En las del mundo tampoco se mira si pone «pesos» o «centavos»: se
+     avisa y en el aviso se ve cuál es la otra, y Lito decide. */
   if (String(a.ceca || "") !== String(b.ceca || "")) return false;
   if (!!a.conmemorativa !== !!b.conmemorativa) return false;
   if (a.conmemorativa && a.notas && b.notas && norm(a.notas) !== norm(b.notas)) return false;
@@ -340,16 +341,28 @@ function iguales(a, b){
 }
 function verRepe(p){
   var box = $("#f_repe"); if (!box) return;
+  verRepe.hay = false;
   var n; try { n = leerForm(p); } catch(e){ return; }
   if (!n.pais || n.valor === "" || n.valor == null) { box.style.display = "none"; return; }
   var ya = libro.piezas.filter(function(x){ return x.id !== p.id && x.tengo !== false && iguales(n, x); });
   if (!ya.length) { box.style.display = "none"; return; }
   var tot = ya.reduce(function(a, x){ return a + cuantas(x); }, 0);
-  box.innerHTML = '⚠️ <b>Repetida:</b> ya tienes ' + (tot === 1 ? 'una igual' : tot + ' iguales') + ' — ' +
-    ya.map(function(x){ return '<b>' + esc(donde(x) || "sin sitio puesto") + '</b>' + (cuantas(x) > 1 ? ' (' + cuantas(x) + ')' : ''); }).join(' · ') +
+  verRepe.hay = !n.repe;
+  box.innerHTML = '⚠️ <b>Repetida:</b> ya tienes ' + (tot === 1 ? 'una igual' : tot + ' iguales') + ':<br>' +
+    ya.map(function(x){ return '• ' + esc(valorTxt(x)) + (x.anio ? ' de ' + esc(x.anio) : '') + ' — <b>' + esc(donde(x) || "sin sitio puesto") + '</b>' + (cuantas(x) > 1 ? ' (' + cuantas(x) + ')' : ''); }).join('<br>') +
+    (verRepe.ok === p.id ? '<div style="margin-top:6px"><b>Pulsa Guardar otra vez para guardarla igual.</b></div>' : '') +
     (n.repe ? '' : '<div style="margin-top:8px"><button type="button" class="btn sm" id="f_aRepe">🔁 Guardar en repetidas</button></div>');
   var bR = $("#f_aRepe"); if (bR) bR.addEventListener("click", function(){ if (prepararForm.aRepetidas) prepararForm.aRepetidas(); });
   box.style.display = "";
+}
+/* Si está repetida y no va a Repetidas, el primer Guardar solo avisa;
+   el segundo la guarda donde hayas puesto. */
+function pararSiRepe(p){
+  verRepe(p);
+  if (!verRepe.hay || verRepe.ok === p.id) return false;
+  verRepe.ok = p.id; verRepe(p);
+  var box = $("#f_repe"); if (box) { box.scrollIntoView({block:"center", behavior:"smooth"}); box.animate && box.animate([{transform:"scale(1)"},{transform:"scale(1.03)"},{transform:"scale(1)"}], {duration:350}); }
+  return true;
 }
 function leerForm(p){
   var n = Object.assign({}, p);
@@ -387,8 +400,8 @@ function nueva(ant, tipo){
   }
   ventana('<h2 style="font-size:24px">' + (tipo === "billete" ? "Añadir un billete" : "Añadir una moneda") + '</h2>' + formHTML(p) + '<div class="ya" id="f_ya" style="display:none"></div>',
     [["Cancelar", "", cerrar],
-     ["Guardar y otra", "", function(){ var varias = fCecas.length > 1, n = guardarForm(p); if (n) { recordar(n); guardarTodo(); nueva(n.ceca ? n : null, n.tipo); if (!varias) aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio + (n.ceca ? " " + n.ceca : "")); } }],
-     ["Guardar", "fuerte", function(){ var n = guardarForm(p); if (n) { recordar(n); guardarTodo(); cerrar(); } }]]);
+     ["Guardar y otra", "", function(){ if (pararSiRepe(p)) return; var varias = fCecas.length > 1, n = guardarForm(p); if (n) { recordar(n); guardarTodo(); nueva(n.ceca ? n : null, n.tipo); if (!varias) aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio + (n.ceca ? " " + n.ceca : "")); } }],
+     ["Guardar", "fuerte", function(){ if (pararSiRepe(p)) return; var n = guardarForm(p); if (n) { recordar(n); guardarTodo(); cerrar(); } }]]);
   prepararForm(p);
   if (p.ceca) $("#f_cant").focus(); else if (p.pais) $("#f_anio").focus(); else $("#f_pais").focus();
 }
@@ -426,7 +439,7 @@ function ficha(id){
           [["No", "", function(){ ficha(id); }], ["Sí, borrar", "fuerte", function(){
             libro.piezas = libro.piezas.filter(function(x){ return x.id !== id; }); guardarTodo(); pintar(); cerrar(); }]]); }],
      ["Cerrar", "", cerrar],
-     ["Guardar", "fuerte", function(){ if (guardarPieza(leerForm(p))) cerrar(); }]]);
+     ["Guardar", "fuerte", function(){ if (pararSiRepe(p)) return; if (guardarPieza(leerForm(p))) cerrar(); }]]);
   prepararForm(p);
 }
 
