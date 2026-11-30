@@ -677,7 +677,7 @@ function imprimirPaginas(h, html){
    HOJA DE HORARIOS (para rellenar a mano)
    ══════════════════════════════════════════════════════════════
    Como la de Excel: «Semana del … al …», LUNES a DOMINGO y una fila por
-   persona; dos semanas por folio. Se edita el personal (añadir, quitar,
+   persona; una semana por folio. Se edita el personal (añadir, quitar,
    mover) y, si se quiere, la fecha del primer lunes para que salgan las
    fechas puestas. h.hor = {personal:[…], desde:"AAAA-MM-DD"|"", semanas:n} */
 var HOR_DIAS=["LUNES","MARTES","MIÉRCOLES","JUEVES","VIERNES","SÁBADO","DOMINGO"];
@@ -722,28 +722,28 @@ function horHTML(hor, soloPrimera, edit){
     }
     sem.push({tit:tit, fechas:fechas, i:i});
   }
-  /* alto de fila: que quepan dos semanas en el folio */
-  /* Folio 297 mm: 20 de márgenes, 12 de la leyenda de abajo, 6 entre
-     las dos semanas y, por semana, el título (9 mm) y al rellenar la fila
-     de botones (8 mm). Lo que queda, repartido entre las filas: así
-     caben todos, también los que se añaden. */
-  var cab=9+(edit?8:0), alto=(297-20-12-6-2*cab)/2, fila=Math.max(5, Math.min(16, alto/(per.length+1)));
+  /* Una semana por folio A4, ocupándolo entero: 297 mm menos 20 de
+     márgenes, 12 de la leyenda de abajo y el título (9 mm, y 8 más de
+     botones al rellenar). Lo que queda, repartido entre las filas, así
+     salen todos y bien grandes. */
+  var cab=9+(edit?8:0), alto=297-20-12-4-cab, fila=Math.max(6, Math.min(26, alto/(per.length+1)));
+  var letra=fila>=16?13:fila>=11?11:fila>=9?10:8;
   function bloque(s){
-    return '<div style="margin-bottom:'+(s.i%2===0?6:0)+'mm">'+
+    return '<div>'+
       '<div style="font:700 12pt Helvetica,Arial,sans-serif;margin:0 0 3mm;text-align:center;height:6mm;line-height:6mm;white-space:nowrap">'+s.tit+'</div>'+
       (edit?'<div style="display:flex;gap:2mm;justify-content:flex-end;margin:-1mm 0 2mm;font:9pt Helvetica,Arial,sans-serif">'+
         '<button data-csem="'+s.i+'" style="font:inherit;padding:1mm 3mm;border:.3mm solid #999;border-radius:1.5mm;background:#fff;cursor:pointer">&#128203; Copiar esta semana</button>'+
         '<button data-psem="'+s.i+'" style="font:inherit;padding:1mm 3mm;border:.3mm solid #999;border-radius:1.5mm;background:#fff;cursor:pointer">&#128229; Pegar aquí</button>'+
         '<button data-vsem="'+s.i+'" style="font:inherit;padding:1mm 3mm;border:.3mm solid #c99;border-radius:1.5mm;background:#fff;color:#a22;cursor:pointer">Vaciar</button></div>':'')+
       '<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-family:Helvetica,Arial,sans-serif">'+
-      '<tr style="height:'+fila.toFixed(2)+'mm"><th style="width:30mm;border:.3mm solid #000;padding:0"></th>'+HOR_DIAS.map(function(d,k){
+      '<tr style="height:'+fila.toFixed(2)+'mm"><th style="width:34mm;border:.3mm solid #000;padding:0"></th>'+HOR_DIAS.map(function(d,k){
         return '<th style="border:.3mm solid #000;font:700 9pt Helvetica,Arial,sans-serif;color:#000;letter-spacing:0;text-transform:none;text-align:center;padding:0;background:#eee">'+d+(s.fechas?' '+s.fechas[k]:'')+'</th>'; }).join("")+'</tr>'+
-      per.map(function(p){ return '<tr style="height:'+fila.toFixed(2)+'mm"><td style="border:.3mm solid #000;font-weight:700;font-size:'+(fila<9?8:10)+'pt;padding:0 2mm;white-space:nowrap;overflow:hidden">'+esc(p)+'</td>'+
+      per.map(function(p){ return '<tr style="height:'+fila.toFixed(2)+'mm"><td style="border:.3mm solid #000;font-weight:700;font-size:'+Math.min(letra,12)+'pt;padding:0 2mm;white-space:nowrap;overflow:hidden">'+esc(p)+'</td>'+
         HOR_DIAS.map(function(_,k){ var key=s.i+"|"+p+"|"+k, v=cel[key]||"";
-          return '<td'+(edit?' contenteditable="true" data-c="'+esc(key)+'"':'')+' style="border:.3mm solid #000;text-align:center;vertical-align:middle;font:700 '+(fila<9?8:10)+'pt Helvetica,Arial,sans-serif;white-space:pre-wrap;line-height:1.1;padding:0 1mm;overflow:hidden;outline:none'+';background:'+horFondo(v, edit)+'">'+esc(v)+'</td>'; }).join("")+'</tr>'; }).join("")+
+          return '<td'+(edit?' contenteditable="true" data-c="'+esc(key)+'"':'')+' style="border:.3mm solid #000;text-align:center;vertical-align:middle;font:700 '+letra+'pt Helvetica,Arial,sans-serif;white-space:pre-wrap;line-height:1.1;padding:0 1mm;overflow:hidden;outline:none'+';background:'+horFondo(v, edit)+'">'+esc(v)+'</td>'; }).join("")+'</tr>'; }).join("")+
       '</table></div>';
   }
-  var pags=[]; for(var j=0;j<sem.length;j+=2) pags.push(sem.slice(j,j+2));
+  var pags=sem.map(function(x){ return [x]; });   /* una semana por folio */
   if(soloPrimera) pags=pags.slice(0,1);
   return '<style>.hl{display:inline-block;border-bottom:.3mm solid #000;height:4mm;vertical-align:baseline}</style>'+pags.map(function(pg){
     return '<div class="et-pag" style="width:210mm;height:297mm;padding:10mm;box-sizing:border-box;background:#fff;color:#000;position:relative">'+pg.map(bloque).join("")+
@@ -1115,7 +1115,7 @@ function abrirHorario(h){
   function guardarYa(){
     clearTimeout(tAuto);
     var g=JSON.parse(JSON.stringify(c)); g.personal=g.personal.filter(function(x){ return String(x).trim(); });
-    h.hor=g; h.paginas=Math.ceil((+g.semanas||2)/2); guardar();
+    h.hor=g; h.paginas=Math.max(1,+g.semanas||2); guardar();
     var e=d.querySelector("#ho_estado"); if(e){ var t=new Date(); e.textContent="✓ Guardado "+String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0"); }
   }
   /* Se guarda solo, medio segundo después de cada cambio */
