@@ -207,6 +207,22 @@ function temporadaDia(f){
    temporadas como 'd:AAAA-MM-DD'. Mandan desde ese dia hasta el final de
    ese mes del horario; el mes siguiente ya lleva la suya. El invierno
    2026-27 empieza el sabado 5 de diciembre de 2026. */
+/* El rotulo de la temporada de unos dias: «Invierno», o si cambia por
+   medio «Verano hasta vie 4 · Invierno desde sab 5». */
+function textoTemporada(d0, d1){
+  var partes = [], ant = null, ini = null, fin = null;
+  var cor = function(f){ return DC[f.getDay()].toLowerCase() + ' ' + f.getDate() + '/' + (f.getMonth() + 1); };
+  for (var f = new Date(d0); f <= d1; f.setDate(f.getDate() + 1)) {
+    var t = temporadaDia(f);
+    if (t !== ant) { if (ant) partes.push({t:ant, a:ini, b:fin}); ant = t; ini = new Date(f); }
+    fin = new Date(f);
+  }
+  if (ant) partes.push({t:ant, a:ini, b:fin});
+  if (partes.length === 1) return SCFG[partes[0].t].lbl + ' · ' + SCFG[partes[0].t].h;
+  return partes.map(function(x, i){
+    return SCFG[x.t].lbl + (i === 0 ? ' hasta ' + cor(x.b) : ' desde ' + cor(x.a));
+  }).join(' · ');
+}
 function temporadaPorFecha(d){
   var mh = mesDeFecha(d), mejor = null, mejorF = null;
   Object.keys(temporadas).forEach(function(k){
@@ -284,10 +300,11 @@ function textoTurno(c) {
   return fmtH(c.inicio)+'-'+fmtHF(c.fin) + (esPartido(c) ? ' / '+fmtH(c.inicio2)+'-'+fmtHF(c.fin2) : '');
 }
 
-function tgtH(sid) {
+function tgtH(sid, dia) {
   var s = staff().find(function(x){ return x.id === sid; });
   if (!s) return 8;
-  return s.role === 'enc' ? SCFG[curS].eH : SCFG[curS].rH;
+  var t = SCFG[dia ? temporadaDia(dia) : curS] || SCFG[curS];
+  return s.role === 'enc' ? t.eH : t.rH;
 }
 
 function cssVar(name, fallback) {
@@ -493,7 +510,7 @@ function updateWeekLabel() {
   var wl  = document.getElementById('week-label');
   var ws  = document.getElementById('wk-season');
   if (wl) wl.textContent = fmt(weekStart)+' - '+fmt(end);
-  if (ws) ws.textContent = SCFG[curS].lbl+' · '+SCFG[curS].h;
+  if (ws) ws.textContent = textoTemporada(weekStart, end);
 }
 
 // ================================================================
@@ -2013,8 +2030,11 @@ function renderStats() {
   var c = SCFG[curS];
   var stm=document.getElementById('stm'), sts=document.getElementById('sts'), sth=document.getElementById('sth');
   if (stm) stm.textContent = MESES[curM]+' - '+rangoDelMes(curY, curM);
-  if (sts) sts.textContent = c.lbl;
-  if (sth) sth.textContent = c.h;
+  var dm = diasDelMes(curY, curM), d0 = dm[0], d1 = dm[dm.length - 1];
+  var tx = textoTemporada(new Date(d0.y, d0.m, d0.d), new Date(d1.y, d1.m, d1.d));
+  var mezcla = tx.indexOf(' desde ') >= 0;
+  if (sts) sts.textContent = mezcla ? tx : c.lbl;
+  if (sth) sth.textContent = mezcla ? '' : c.h;
 }
 
 // ================================================================
@@ -2454,7 +2474,7 @@ function renderWeekTable() {
     +   '<span style="color:'+cssVar('--shift-c','#1a1814')+';font-weight:900">&#9608;</span> centro: mediodía (entran de 11 a 14) &nbsp; '
     +   '<span style="color:'+cssVar('--shift-r','#2a1a0a')+';font-weight:900">&#9608;</span> derecha: noche'
     + '</span>'
-    + '<span style="font-size:.65rem;color:var(--text2)">'+fmt(weekStart)+' - '+fmt(end)+' - '+SCFG[curS].lbl+'</span>'
+    + '<span style="font-size:.65rem;color:var(--text2)">'+fmt(weekStart)+' - '+fmt(end)+' - '+textoTemporada(weekStart, end)+'</span>'
     + '</div>'
     + '<div id="wk-scaler" style="overflow:hidden;width:100%">'
     + '<div id="wk-inner" style="transform-origin:top left">'
@@ -2721,7 +2741,7 @@ function calcFin(desde) {
   var v = ini.value; if (!v) return;
   var pop = document.getElementById('popup');
   var partido = !!(pop && pop._partido);
-  var h = tgtH(active.sid);
+  var h = tgtH(active.sid, {y:active.yr, m:active.mo, d:active.day});
   var felm = document.getElementById('fin');
   var fs;
   /* Con turno partido la salida no se puede adivinar: el primer tramo no
