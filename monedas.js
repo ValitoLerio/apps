@@ -443,6 +443,94 @@ function ficha(id){
   prepararForm(p);
 }
 
+/* ── Imprimir en A4, como las hojas de Lito ──
+   Dos maneras: cada hoja del álbum en su folio, por posición; o la lista
+   de todo por países (con la hoja y la posición), para buscar rápido. */
+function monedaTxt(p){
+  var t = valorTxt(p);
+  if (p.conmemorativa && p.notas) t += " · " + p.notas;
+  if (p.ceca) t += " (" + p.ceca + ")";
+  if (esBillete(p)) t = "Billete " + t;
+  return t;
+}
+function tablaImp(filas, conSitio, alto){
+  /* alto de fila: en «cada hoja en su folio» se ajusta para que la hoja entera quepa en un A4 */
+  alto = alto || 5.6; var pt = alto >= 5.6 ? 9.5 : alto >= 4.6 ? 8.5 : 7.5;
+  var th = 'style="background:#f4c7d3;border:.3mm solid #000;padding:0 2mm;height:' + alto + 'mm;font:700 ' + Math.min(pt, 9) + 'pt Arial,sans-serif;text-align:left"';
+  var td = 'style="border:.3mm solid #000;padding:0 2mm;font:700 ' + pt + 'pt/1.1 Arial,sans-serif;height:' + alto + 'mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"';
+  var tdc = 'style="border:.3mm solid #000;padding:0 1mm;font:700 ' + pt + 'pt/1.1 Arial,sans-serif;height:' + alto + 'mm;text-align:center"';
+  return '<table style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:26%"><col style="width:' + (conSitio ? 44 : 52) + '%"><col style="width:12%">' +
+    (conSitio ? '<col style="width:8%"><col style="width:10%">' : '<col style="width:10%">') + '</colgroup>' +
+    '<thead style="display:table-header-group"><tr><th ' + th + '>PAÍS</th><th ' + th + '>MONEDA</th><th ' + th + '>AÑO</th>' +
+    (conSitio ? '<th ' + th + '>HOJA</th><th ' + th + '>POSICIÓN</th>' : '<th ' + th + '>POSICIÓN</th>') + '</tr></thead><tbody>' +
+    filas.map(function(p){
+      var sitio = p.repe ? "Repetidas" : p.caja ? "Caja" : "";
+      return '<tr style="page-break-inside:avoid"><td ' + td + '>' + esc(p.pais || "") + '</td><td ' + td + '>' + esc(monedaTxt(p)) + (cuantas(p) > 1 ? ' ×' + cuantas(p) : '') + '</td><td ' + tdc + '>' + esc(p.anio || "") + '</td>' +
+        (conSitio ? (sitio ? '<td colspan="2" ' + tdc + '>' + sitio + '</td>' : '<td ' + tdc + '>' + esc(p.hoja || "") + '</td><td ' + tdc + '>' + esc(p.pos || "") + '</td>')
+                  : '<td ' + tdc + '>' + esc(p.pos || "") + '</td>') + '</tr>';
+    }).join("") + '</tbody></table>';
+}
+function imprimirHTML(modo, album){
+  var todas = libro.piezas.filter(function(p){ return p.tengo !== false; });
+  var tit = function(t){ return '<div style="font:700 14pt Arial,sans-serif;margin:0 0 4mm">' + esc(t) + '</div>'; };
+  var pag = function(html, primera){ return '<div style="' + (primera ? '' : 'page-break-before:always;break-before:page;') + '">' + html + '</div>'; };
+  if (modo === "hojas") {
+    var del = todas.filter(function(p){ return !p.caja && !p.repe && (p.album || "Sin álbum") === album; });
+    var hs = {}; del.forEach(function(p){ (hs[p.hoja || "¿?"] = hs[p.hoja || "¿?"] || []).push(p); });
+    return Object.keys(hs).sort(function(x, y){ return (+x || 9999) - (+y || 9999); }).map(function(h, i){
+      var l = hs[h].sort(function(x, y){ return (+x.pos || 9999) - (+y.pos || 9999); });
+      var alto = Math.max(3.8, Math.min(7, 232 / (l.length + 1)));   /* que la hoja quepa en un folio */
+      return pag(tit(album + " — " + (h === "¿?" ? "Sin hoja" : "Hoja " + h)) + tablaImp(l, false, alto), i === 0);
+    }).join("");
+  }
+  var l = todas.filter(function(p){ return album === "__todo" || p.caja || p.repe ? (album === "__todo" ? true : false) : (p.album || "Sin álbum") === album; });
+  l.sort(function(x, y){ return String(x.pais || "").localeCompare(String(y.pais || ""), "es") || (+x.valor || 0) - (+y.valor || 0) || String(x.anio || "").localeCompare(String(y.anio || "")); });
+  return pag(tit((album === "__todo" ? "Toda la colección" : album) + " — por países") + tablaImp(l, true), true);
+}
+function imprimir(html){
+  var caja = document.getElementById("mon-imprimir");
+  if (!caja) { caja = document.createElement("div"); caja.id = "mon-imprimir"; document.body.appendChild(caja); }
+  caja.innerHTML = html;
+  if (!document.getElementById("mon-imp-css")) {
+    var st = document.createElement("style"); st.id = "mon-imp-css";
+    st.textContent = "#mon-imprimir{display:none}@media print{@page{size:A4 portrait;margin:12mm}" +
+      "body.mon-imp>*:not(#mon-imprimir){display:none!important}body.mon-imp{background:#fff!important;color:#000!important;margin:0}" +
+      "body.mon-imp #mon-imprimir{display:block!important;color:#000}#mon-imprimir *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}";
+    document.head.appendChild(st);
+  }
+  document.body.classList.add("mon-imp");
+  var fin = function(){ document.body.classList.remove("mon-imp"); window.removeEventListener("afterprint", fin); };
+  window.addEventListener("afterprint", fin);
+  setTimeout(function(){ window.print(); setTimeout(fin, 1500); }, 60);
+}
+function ventanaImprimir(){
+  var als = albumes(); if (!als.length) als = ["Sin álbum"];
+  var modo = "hojas", album = als[0];
+  ventana('<h2 style="font-size:24px">Imprimir en A4</h2>' +
+    '<p class="nota" style="margin:6px 0 12px">Como tus hojas: país, moneda, año, hoja y posición.</p>' +
+    '<label style="font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px">Qué imprimir<div class="chips" id="imp_modo">' +
+      '<button type="button" class="btn sm" data-m="hojas" aria-pressed="true">📄 Cada hoja en su folio</button>' +
+      '<button type="button" class="btn sm" data-m="paises" aria-pressed="false">🌍 Lista por países</button></div></label>' +
+    '<label style="font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px;margin-top:12px">Álbum<select id="imp_album">' +
+      als.map(function(a){ return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join("") +
+      '<option value="__todo" id="imp_todo" hidden>Toda la colección (con caja y repetidas)</option></select></label>' +
+    '<div id="imp_info" class="nota" style="margin-top:10px"></div>',
+    [["Cerrar", "", cerrar], ["🖨️ Imprimir", "fuerte", function(){ var h = imprimirHTML(modo, album); cerrar(); imprimir(h); }]]);
+  var sel = $("#imp_album");
+  function info(){
+    var n = libro.piezas.filter(function(p){ return p.tengo !== false && !p.caja && !p.repe && (p.album || "Sin álbum") === album; });
+    var hs = {}; n.forEach(function(p){ hs[p.hoja || "¿?"] = 1; });
+    $("#imp_info").textContent = modo === "hojas" ? n.length + " monedas en " + Object.keys(hs).length + " hojas: un folio por hoja." :
+      (album === "__todo" ? libro.piezas.length + " monedas, ordenadas por país." : n.length + " monedas de " + album + ", ordenadas por país.");
+    $("#imp_todo").hidden = modo === "hojas";
+    if (modo === "hojas" && album === "__todo") { album = als[0]; sel.value = album; info(); }
+  }
+  document.querySelectorAll("#imp_modo button").forEach(function(b){ b.addEventListener("click", function(){
+    modo = b.dataset.m; document.querySelectorAll("#imp_modo button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); }); info(); }); });
+  sel.addEventListener("change", function(){ album = sel.value; info(); });
+  info();
+}
+
 /* ── eventos ── */
 $("#tabs").addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b) return; ambito = b.dataset.a; libro.ajustes.ambito = ambito; pintar(); });
 combo($("#busca"), function(x){ $("#busca").value = x; q = x; if (ambito === "euro" || ambito === "mundo") ambito = "todas"; pintar(); });
@@ -472,6 +560,14 @@ $("#manoBtn").addEventListener("click", function(){ nueva(null, "moneda"); });
   if (tabs && !tabs.querySelector('[data-a="repe"]')) {
     var tr = document.createElement("button"); tr.dataset.a = "repe"; tr.setAttribute("aria-pressed", "false"); tr.textContent = "🔁 Repetidas";
     tabs.appendChild(tr);
+  }
+  var mb0 = $("#manoBtn");
+  if (mb0 && !$("#imprimirBtn")) {
+    var bi = document.createElement("button"); bi.className = "btn"; bi.id = "imprimirBtn"; bi.type = "button";
+    bi.style.cssText = "width:100%;margin-top:8px;font-size:16px;padding:14px;border-radius:16px";
+    bi.textContent = "🖨️ Imprimir las hojas (A4)";
+    mb0.parentNode.insertBefore(bi, mb0.nextSibling);
+    bi.addEventListener("click", ventanaImprimir);
   }
   var mb = $("#manoBtn");
   if (mb && !$("#billeteBtn")) {
