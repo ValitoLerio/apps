@@ -113,6 +113,36 @@ function paisBueno(t){
 function albumes(){ var a={}; libro.piezas.forEach(function(p){ if (p.album) a[p.album]=1; }); return Object.keys(a).sort(function(x,y){ return x.localeCompare(y,"es",{numeric:true}); }); }
 
 var repeVista = libro.ajustes.repeVista === "todas" ? "todas" : "pais";
+/* Las repetidas, juntas por moneda (en las del mundo, aunque sean de
+   distinto año): cada grupo con cuántas hay. */
+function gruposRepe(ls){
+  var g = [];
+  ls.forEach(function(p){
+    var k = g.filter(function(x){ return iguales(x.p, p); })[0];
+    if (k) { k.n += cuantas(p); k.l.push(p); } else g.push({p:p, n:cuantas(p), l:[p]});
+  });
+  return g;
+}
+function cuantasRepe(p){
+  return libro.piezas.filter(function(x){ return x.repe && x.tengo !== false && (x.id === p.id || iguales(p, x)); }).reduce(function(a, x){ return a + cuantas(x); }, 0);
+}
+function huecoRepe(gr, conPais){
+  var p = gr.p, anios = gr.l.map(function(x){ return x.anio; }).filter(Boolean).filter(function(a, i, arr){ return arr.indexOf(a) === i; }).sort();
+  return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
+    '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
+    '<span class="x" style="font-size:12px">×' + gr.n + '</span></span>' +
+    '<small>' + (conPais ? esc(p.pais || "") + ' · ' : '') + esc(valorTxt(p)) + '</small>' +
+    (anios.length ? '<small class="sitio">' + esc(anios.join(", ")) + '</small>' : '') + '</button>';
+}
+function repePorPais(ls){
+  var por = {}; ls.forEach(function(p){ (por[p.pais || "Sin país"] = por[p.pais || "Sin país"] || []).push(p); });
+  return Object.keys(por).sort(function(a, c){ return a.localeCompare(c, "es"); }).map(function(pa){
+    var gs = gruposRepe(por[pa]).sort(function(x, y){ return (+x.p.valor || 0) - (+y.p.valor || 0); });
+    var n = gs.reduce(function(a, x){ return a + x.n; }, 0);
+    return '<div class="pais"><h3>' + esc(pa) + '<span>' + n + ' repetida' + (n === 1 ? '' : 's') + '</span></h3><div class="huecos" style="padding:6px 0 10px">' +
+      gs.map(function(x){ return huecoRepe(x, false); }).join("") + '</div></div>';
+  }).join("");
+}
 function chipsRepe(){
   return '<div class="chips" id="repeVista" style="margin:0 0 16px">' +
     '<button type="button" class="btn sm" data-r="pais" aria-pressed="' + (repeVista !== "todas") + '">🌍 Por país</button>' +
@@ -151,17 +181,13 @@ function pintar(){
     /* «Todas»: todas juntas, sin separar por país (el país debajo de cada una) */
     if (repeVista === "todas") {
       var orden = function(x, y){ return String(x.pais || "").localeCompare(String(y.pais || ""), "es") || (+x.valor || 0) - (+y.valor || 0) || String(x.anio || "").localeCompare(String(y.anio || "")); };
-      var plano = function(ls){ return '<div class="huecos">' + ls.sort(orden).map(function(p){
-        return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
-          '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
-          (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : "") + '</span>' +
-          '<small>' + esc(p.pais || "") + (p.anio ? " " + esc(p.anio) : "") + '</small><small>' + esc(valorTxt(p)) + '</small></button>'; }).join("") + '</div>'; };
+      var plano = function(ls){ return '<div class="huecos">' + gruposRepe(ls.sort(orden)).map(function(x){ return huecoRepe(x, true); }).join("") + '</div>'; };
       b.innerHTML = chips + (mon.length ? tit("🪙 Monedas repetidas (" + mon.reduce(function(a, p){ return a + cuantas(p); }, 0) + ")") + plano(mon) : "") +
         (bil.length ? '<div style="margin-top:' + (mon.length ? 26 : 0) + 'px">' + tit("💵 Billetes repetidos (" + bil.reduce(function(a, p){ return a + cuantas(p); }, 0) + ")") + plano(bil) + '</div>' : "");
       return;
     }
-    b.innerHTML = chips + (mon.length ? tit("🪙 Monedas repetidas") + porPaisHTML(mon) : "") +
-                  (bil.length ? '<div style="margin-top:' + (mon.length ? 26 : 0) + 'px">' + tit("💵 Billetes repetidos") + porPaisHTML(bil) + '</div>' : "");
+    b.innerHTML = chips + (mon.length ? tit("🪙 Monedas repetidas (" + mon.reduce(function(a, p){ return a + cuantas(p); }, 0) + ")") + repePorPais(mon) : "") +
+                  (bil.length ? '<div style="margin-top:' + (mon.length ? 26 : 0) + 'px">' + tit("💵 Billetes repetidos (" + bil.reduce(function(a, p){ return a + cuantas(p); }, 0) + ")") + repePorPais(bil) + '</div>' : "");
     return;
   }
   b.innerHTML = porPaisHTML(l);
@@ -447,8 +473,10 @@ function sumarOGuardar(n){
     +x.valor === +n.valor && !!x.conmemorativa === !!n.conmemorativa && norm(x.notas) === norm(n.notas) &&
     !!x.caja === !!n.caja && !!x.repe === !!n.repe && String(x.ceca || "") === String(n.ceca || "") &&
     (n.caja || n.repe || !n.album || (norm(x.album) === norm(n.album) && String(x.hoja || "") === String(n.hoja || "") && String(x.pos || "") === String(n.pos || ""))); });
-  if (ya) { ya.cantidad = cuantas(ya) + n.cantidad; guardarTodo(); pintar(); aviso("Ya la tenías: ahora tienes " + ya.cantidad); return true; }
-  return guardarPieza(n);
+  if (ya) { ya.cantidad = cuantas(ya) + n.cantidad; guardarTodo(); pintar(); aviso(n.repe ? "En repetidas: ahora tienes " + cuantasRepe(ya) + " repetidas de esta" : "Ya la tenías: ahora tienes " + ya.cantidad); return true; }
+  var ok = guardarPieza(n);
+  if (ok && n.repe) aviso("En repetidas: tienes " + cuantasRepe(n) + " repetida" + (cuantasRepe(n) === 1 ? "" : "s") + " de esta");
+  return ok;
 }
 function ficha(id){
   var p = libro.piezas.find(function(x){ return x.id === id; }); if (!p) return;
