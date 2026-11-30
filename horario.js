@@ -4343,7 +4343,9 @@ function planRellenar(){
      se toca cuando se amontonan: si un dia libran dos o mas y otro dia de
      esa misma semana no libra nadie, se pasa una fiesta al dia vacio. */
   var festMov = {};
-  if (p.repFiestas !== false) (function(){
+  /* Las fiestas son fijas: el programa no las mueve nunca. Si alguna
+     semana cambia, la cambia Lito a mano. */
+  if (false) (function(){
     var sems = {};
     dias.forEach(function(d){
       var f = new Date(d.y, d.m, d.d), k = semanasEntre(base, f);
@@ -4406,7 +4408,16 @@ function planRellenar(){
       var petLibre = pets.filter(function(x){ return x.t === 'libre'; })[0];
       if (petLibre) { poner(s.id, dia, {estado:'festivo', nota: petLibre.nota || ''}); return; }
       var fMov = festMov[s.id + '|' + sem];
-      if ((fMov == null ? g.fest : fMov) === fecha.getDay()) { poner(s.id, dia, {estado:'festivo', nota:''}); return; }
+      /* Si esa semana ya libra otro dia (se la cambiaste a mano), su dia
+         de siempre trabaja: nunca dos fiestas. */
+      var yaLibra = false;
+      for (var q = 0, lu = lunesDe(fecha); q < 7; q++) {
+        var fq = new Date(lu.getFullYear(), lu.getMonth(), lu.getDate() + q);
+        if (fq.getDay() === fecha.getDay()) continue;
+        var cq = gcAt(s.id, {y:fq.getFullYear(), m:fq.getMonth(), d:fq.getDate()});
+        if (cq && cq.estado === 'festivo') { yaLibra = true; break; }
+      }
+      if (!yaLibra && (fMov == null ? g.fest : fMov) === fecha.getDay()) { poner(s.id, dia, {estado:'festivo', nota:''}); return; }
       if (fest2Dia(g, sem) === fecha.getDay()) { poner(s.id, dia, {estado:'festivo', nota:''}); return; }
       /* Su horario propio de ese dia de la semana, tal cual */
       var pr = g.propio && g.propio[fecha.getDay()];
@@ -4418,29 +4429,10 @@ function planRellenar(){
         return;
       }
       /* Maximo de dias seguidos trabajando */
-      if (MAXSEG && rachaAntes(s.id, dia) >= MAXSEG) {
-        /* Si su fiesta de la semana aun no ha llegado, se adelanta a hoy
-           en vez de darle un dia mas: libra uno, no dos. */
-        var fSuya = (fMov == null ? g.fest : fMov);
-        var adel = (fSuya != null && fSuya >= 0) ? (fSuya + 6) % 7 - (fecha.getDay() + 6) % 7 : 0;
-        var fLuego = adel > 0 ? new Date(dia.y, dia.m, dia.d + adel) : null;
-        var dLuego = fLuego ? {y:fLuego.getFullYear(), m:fLuego.getMonth(), d:fLuego.getDate()} : null;
-        var enRango = dLuego && dias.some(function(x){ return x.y === dLuego.y && x.m === dLuego.m && x.d === dLuego.d; });
-        var cLuego = dLuego ? gcAt(s.id, dLuego) : null;
-        /* Su fiesta de ese dia puede estar ya puesta (las fiestas salen
-           siempre en el horario): se quita para que ese dia trabaje. */
-        var libreLuego = enRango && (!cLuego || (cLuego.estado === 'festivo' && !cLuego.nota));
-        if (adel > 0 && libreLuego) {
-          if (cLuego) delete sched[dLuego.y][dLuego.m][s.id][dLuego.d];
-          festMov[s.id + '|' + sem] = fecha.getDay();
-          poner(s.id, dia, {estado:'festivo', nota:''});
-          avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + s.name + ' libra este día en vez del ' + DC_FULL[fSuya] + ' (lleva ' + MAXSEG + ' días seguidos)');
-          return;
-        }
-        poner(s.id, dia, {estado:'festivo', nota:'Descanso'});
-        avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + s.name + ' descansa (lleva ' + MAXSEG + ' días seguidos)');
-        return;
-      }
+      /* Maximo de dias seguidos: solo se avisa. Nunca se le da otra
+         fiesta: cada uno libra un dia a la semana, el suyo. */
+      if (MAXSEG && rachaAntes(s.id, dia) >= MAXSEG)
+        avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + s.name + ' lleva ' + MAXSEG + ' días seguidos (mira si le cambias la fiesta)');
       var prev = finDe(gcAt(s.id, diaAntes(dia)));
       var sig = gcAt(s.id, diaDespues(dia));
       var sigIni = (sig && sig.estado === 'trabajo' && sig.inicio) ? aMin(sig.inicio) + 1440 : null;
@@ -5617,7 +5609,6 @@ function planReglasHtml(p, lista, inp, tit){
       '<label style="display:flex;align-items:center;gap:6px" title="Los que hay trabajando a la vez entre las 13 y las 15, entren a la hora que entren.">En las comidas (13 a 15)' +
         '<input type="number" min="0" max="12" data-n3="comidas" value="' + (p.comidas == null ? 4 : (+p.comidas || 0)) + '" style="' + inp + ';width:56px"></label>' +
       '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-c="justo"' + (p.justo ? ' checked' : '') + ' style="width:16px;height:16px;accent-color:#c9a84c">Repartir los cierres por igual</label>' +
-      '<label style="display:flex;align-items:center;gap:6px" title="Si un día libran dos y otro no libra nadie, se pasa una fiesta al día vacío"><input type="checkbox" data-c="repFiestas"' + (p.repFiestas !== false ? ' checked' : '') + ' style="width:16px;height:16px;accent-color:#c9a84c">Repartir las fiestas por la semana</label>' +
     '</div>' +
     '<div style="font-size:.7rem;color:var(--text2);margin-top:4px">0 = sin límite.</div>' +
     '<label style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:.78rem;color:var(--text2)">Encargados: un día a la semana pueden descansar solo' +
