@@ -4995,7 +4995,7 @@ function pintarPlan(){
                 ? '<span title="Si un día falta gente, el hueco se deja en las horas marcadas así. Las demás se cubren siempre." ' +
                     'title="Si falta gente, a esta hora puede quedarse uno menos: el hueco se deja aquí antes que en otra hora" ' +
                     'style="font-size:.6rem;color:' + (cede ? '#e8a84c' : 'var(--border)') + '">' +
-                    '<input type="checkbox" data-cede="' + h + '"' + (cede ? ' checked' : '') + ' style="width:13px;height:13px;accent-color:#e8a84c;vertical-align:-2px"> cede</span>'
+                    '<input type="checkbox" data-cede="' + h + '"' + (cede ? ' checked' : '') + ' onchange="this.parentNode.style.color=this.checked?\'#e8a84c\':\'var(--border)\'" style="width:13px;height:13px;accent-color:#e8a84c;vertical-align:-2px"> cede</span>'
                 : '') + '</label>';
           }).join('') + '</div>';
       };
