@@ -6683,31 +6683,40 @@ function recDeshacerYa(){
   }
 })();
 
-/* «Personal trabajando dia a dia» va solo debajo del cuadrante: cuando
-   el cuadrante se mueve de lado, este se coloca en los mismos dias, asi
-   cada semana queda encima de sus horas. Si lo mueves tu a mano, se
-   respeta un rato y luego vuelve a seguir al cuadrante. */
+/* «Personal trabajando dia a dia» va justo debajo del cuadrante: sus
+   columnas tienen el mismo ancho que las del cuadrante y se mueve con
+   el, asi cada dia (y cada semana) queda debajo del suyo. Si lo mueves
+   tu a mano, se respeta un rato y luego vuelve a seguir al cuadrante. */
 (function(){
   var aMano = 0;
   function cajaCov(){ var t = document.getElementById('covtbl'); return t ? t.parentNode : null; }
   function seguir(){
     var sa = document.getElementById('sarea'), cc = cajaCov();
-    if (!sa || !cc || Date.now() - aMano < 4000) return;
+    if (!sa || !cc || !sa.offsetWidth || !cc.offsetWidth) return;
     var ths = sa.querySelectorAll('th[data-cold]'); if (!ths.length) return;
-    var primera = sa.querySelector('tr') && sa.querySelector('tr').firstElementChild;
-    var izq = sa.scrollLeft + (primera ? primera.offsetWidth : 0) - 4, th = null;
-    for (var i = 0; i < ths.length; i++) { if (ths[i].offsetLeft >= izq) { th = ths[i]; break; } }
+    /* Mismos anchos que el cuadrante (el cuadro de abajo deja 2 px entre celdas) */
+    var w = ths[0].getBoundingClientRect().width;
+    var filaS = sa.querySelector('tr'), nomS = filaS && filaS.firstElementChild;
+    var nw = nomS ? nomS.getBoundingClientRect().width : 0;
+    var cths = cc.querySelectorAll('th[data-cd]'), hora = cc.querySelector('th');
+    var cw = Math.max(30, Math.round(w - 2)) + 'px', hw = Math.max(40, Math.round(nw - 4)) + 'px';
+    if (hora && hora.style.minWidth !== hw) { hora.style.minWidth = hw; hora.style.maxWidth = hw; hora.style.boxSizing = 'border-box'; }
+    for (var k = 0; k < cths.length; k++) if (cths[k].style.minWidth !== cw) { cths[k].style.minWidth = cw; cths[k].style.maxWidth = cw; cths[k].style.boxSizing = 'border-box'; }
+    if (Date.now() - aMano < 4000) return;
+    /* El primer dia que se ve a la derecha de los nombres */
+    var izq = sa.getBoundingClientRect().left + nw - 4, th = null;
+    for (var i = 0; i < ths.length; i++) { if (ths[i].getBoundingClientRect().left >= izq) { th = ths[i]; break; } }
     if (!th) return;
     var c = cc.querySelector('th[data-cy="' + th.dataset.coly + '"][data-cm="' + th.dataset.colm + '"][data-cd="' + th.dataset.cold + '"]');
     if (!c) return;
-    var hora = cc.querySelector('th'), x = Math.max(0, c.offsetLeft - (hora ? hora.offsetWidth : 0) - 2);
-    if (Math.abs(cc.scrollLeft - x) > 2) { cc._yo = 1; cc.scrollLeft = x; }
+    var x = Math.max(0, cc.scrollLeft + c.getBoundingClientRect().left - th.getBoundingClientRect().left);
+    if (Math.abs(cc.scrollLeft - x) > 1) { cc._yo = 1; cc.scrollLeft = x; }
   }
   function enganchar(){
     var sa = document.getElementById('sarea'), cc = cajaCov();
     if (sa && !sa._sigue) { sa._sigue = 1; sa.addEventListener('scroll', function(){ aMano = 0; seguir(); }, {passive:true}); }
     if (cc && !cc._sigue) { cc._sigue = 1; cc.addEventListener('scroll', function(){ if (cc._yo) { cc._yo = 0; return; } aMano = Date.now(); }, {passive:true}); }
   }
-  setInterval(function(){ enganchar(); seguir(); }, 400);
+  setInterval(function(){ enganchar(); seguir(); }, 300);
 })();
 
