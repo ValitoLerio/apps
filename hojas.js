@@ -723,10 +723,14 @@ function horHTML(hor, soloPrimera, edit){
     sem.push({tit:tit, fechas:fechas, i:i});
   }
   /* alto de fila: que quepan dos semanas en el folio */
-  var alto=(297-20-12)/2 - 12, fila=Math.max(7, Math.min(16, alto/(per.length+1)));
+  /* Folio 297 mm: 20 de márgenes, 12 de la leyenda de abajo, 6 entre
+     las dos semanas y, por semana, el título (9 mm) y al rellenar la fila
+     de botones (8 mm). Lo que queda, repartido entre las filas: así
+     caben todos, también los que se añaden. */
+  var cab=9+(edit?8:0), alto=(297-20-12-6-2*cab)/2, fila=Math.max(5, Math.min(16, alto/(per.length+1)));
   function bloque(s){
-    return '<div style="margin-bottom:12mm">'+
-      '<div style="font:700 12pt Helvetica,Arial,sans-serif;margin:0 0 3mm;text-align:center">'+s.tit+'</div>'+
+    return '<div style="margin-bottom:'+(s.i%2===0?6:0)+'mm">'+
+      '<div style="font:700 12pt Helvetica,Arial,sans-serif;margin:0 0 3mm;text-align:center;height:6mm;line-height:6mm;white-space:nowrap">'+s.tit+'</div>'+
       (edit?'<div style="display:flex;gap:2mm;justify-content:flex-end;margin:-1mm 0 2mm;font:9pt Helvetica,Arial,sans-serif">'+
         '<button data-csem="'+s.i+'" style="font:inherit;padding:1mm 3mm;border:.3mm solid #999;border-radius:1.5mm;background:#fff;cursor:pointer">&#128203; Copiar esta semana</button>'+
         '<button data-psem="'+s.i+'" style="font:inherit;padding:1mm 3mm;border:.3mm solid #999;border-radius:1.5mm;background:#fff;cursor:pointer">&#128229; Pegar aquí</button>'+
