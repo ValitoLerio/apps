@@ -6612,3 +6612,73 @@ function recDeshacerYa(){
   document.addEventListener('touchend', soltar);
   enganchar(); setTimeout(enganchar, 500);
 })();
+
+/* Las horas de la ventana de editar un dia, con dos desplegables (hora
+   y minutos) en vez del reloj del navegador: su lista se quedaba
+   abierta encima de todo y no dejaba pulsar Guardar. El desplegable se
+   cierra solo al elegir. La casilla de hora de siempre sigue debajo,
+   escondida, y es la que guarda el valor. */
+(function(){
+  var IDS = ['ini', 'fin', 'ini2', 'fin2'];
+  function dos(n){ return (n < 10 ? '0' : '') + n; }
+  function montar(id){
+    var inp = document.getElementById(id); if (!inp || inp._sel) return;
+    var caja = document.createElement('div');
+    caja.style.cssText = 'display:flex;gap:3px;align-items:center';
+    var sh = document.createElement('select'), sm = document.createElement('select');
+    sh.className = sm.className = 'pi';
+    sh.style.cssText = 'flex:1;min-width:0;padding:5px 2px';
+    sm.style.cssText = 'flex:1;min-width:0;padding:5px 2px';
+    sh.innerHTML = '<option value="">--</option>' + Array.apply(null, {length:24}).map(function(_, h){ return '<option value="' + dos(h) + '">' + dos(h) + '</option>'; }).join('');
+    var dos_p = document.createElement('span'); dos_p.textContent = ':'; dos_p.style.color = 'var(--text2)';
+    caja.appendChild(sh); caja.appendChild(dos_p); caja.appendChild(sm);
+    inp.style.display = 'none';
+    inp.parentNode.insertBefore(caja, inp.nextSibling);
+    inp._sel = {h:sh, m:sm};
+    function minutos(v){
+      var ms = []; for (var m = 0; m < 60; m += 5) ms.push(dos(m));
+      if (v && ms.indexOf(v) < 0) { ms.push(v); ms.sort(); }
+      sm.innerHTML = ms.map(function(m){ return '<option value="' + m + '">' + m + '</option>'; }).join('');
+    }
+    minutos('');
+    function aInput(){
+      if (!sh.value) { inp.value = ''; }
+      else inp.value = sh.value + ':' + (sm.value || '00');
+      inp.dispatchEvent(new Event('input', {bubbles:true}));
+      inp.dispatchEvent(new Event('change', {bubbles:true}));
+    }
+    sh.addEventListener('change', aInput);
+    sm.addEventListener('change', aInput);
+    inp._pintar = function(){
+      var v = inp.value || '', t = v.split(':');
+      if (v && t.length >= 2) {
+        if (sh.value !== t[0]) sh.value = t[0];
+        if (!Array.prototype.some.call(sm.options, function(o){ return o.value === t[1]; })) minutos(t[1]);
+        if (sm.value !== t[1]) sm.value = t[1];
+      } else { if (sh.value !== '') sh.value = ''; }
+    };
+    inp._pintar();
+  }
+  function todo(){ IDS.forEach(montar); }
+  todo();
+  /* Mientras la ventana esta abierta, los desplegables siguen a la
+     casilla: la salida se calcula sola, los botones de ½ h la cambian... */
+  setInterval(function(){
+    var pop = document.getElementById('popup');
+    if (!pop || getComputedStyle(pop).display === 'none') return;
+    todo();
+    IDS.forEach(function(id){
+      var inp = document.getElementById(id);
+      if (inp && inp._pintar && document.activeElement !== inp._sel.h && document.activeElement !== inp._sel.m) inp._pintar();
+    });
+  }, 200);
+  /* Al abrir un dia, ya con su hora puesta */
+  if (typeof window.openCell === 'function') {
+    var abrir = window.openCell;
+    window.openCell = function(){
+      var r = abrir.apply(this, arguments);
+      todo(); IDS.forEach(function(id){ var inp = document.getElementById(id); if (inp && inp._pintar) inp._pintar(); });
+      return r;
+    };
+  }
+})();
