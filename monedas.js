@@ -21,6 +21,15 @@ function conCeca(pais, amb){ return amb !== "mundo" && norm(pais) === "alemania"
 var VALORES_EURO = [0.01,0.02,0.05,0.1,0.2,0.5,1,2];
 /* De colección (España y otros): 5 €, 10 €, 30 €, 40 €… */
 var VALORES_COLE = [5,10,12,20,25,30,40,50,100,200,400];
+/* Billetes de euro */
+var VALORES_BILLETE = [5,10,20,50,100,200,500];
+function esBillete(p){ return p && p.tipo === "billete"; }
+/* «2 monedas · 1 billete» */
+function cuentaTxt(ps){
+  var m = 0, b = 0; ps.forEach(function(p){ if (esBillete(p)) b += cuantas(p); else m += cuantas(p); });
+  var t = []; if (m || !b) t.push(m + " " + (m === 1 ? "moneda" : "monedas")); if (b) t.push(b + " " + (b === 1 ? "billete" : "billetes"));
+  return t.join(" · ");
+}
 
 var libro = {piezas:[], ajustes:{}};
 try { libro = JSON.parse(localStorage.getItem(CLAVE) || "null") || libro; } catch(e){}
@@ -38,6 +47,7 @@ function valorTxt(p){
   return (p.valor !== "" && p.valor != null ? p.valor : "?") + (unidad(p) ? " " + unidad(p) : "");
 }
 function metal(p){
+  if (esBillete(p)) return "billete" + (p.ambito === "euro" && VALORES_BILLETE.indexOf(+p.valor) >= 0 ? " b" + (+p.valor) : "");
   if (p.ambito === "euro") { var v = +p.valor; if (v > 2) return "plata cole"; if (v === 2) return "e2"; if (v === 1) return "e1"; if (v <= 0.05) return "cobre"; return ""; }
   var m = (p.metal || "").toLowerCase();
   if (/cobre|bronce/.test(m)) return "cobre"; if (/dorad|oro|lat/.test(m)) return ""; if (/bimet/.test(m)) return "e2"; return "plata";
@@ -102,36 +112,37 @@ function albumes(){ var a={}; libro.piezas.forEach(function(p){ if (p.album) a[p
 
 function pintar(){
   var piezas = libro.piezas.filter(function(p){ return p.tengo !== false; });
-  var tot = piezas.reduce(function(a, p){ return a + cuantas(p); }, 0);
+  var tot = piezas.filter(function(p){ return !esBillete(p); }).reduce(function(a, p){ return a + cuantas(p); }, 0);
+  var totB = piezas.filter(esBillete).reduce(function(a, p){ return a + cuantas(p); }, 0);
   var paises = {}; piezas.forEach(function(p){ paises[p.pais || "Sin país"] = 1; });
-  $("#cifras").innerHTML = '<div><b>' + tot + '</b><span>monedas</span></div><div><b>' + Object.keys(paises).length + '</b><span>países</span></div>' +
+  $("#cifras").innerHTML = '<div><b>' + tot + '</b><span>monedas</span></div>' + (totB ? '<div><b>' + totB + '</b><span>' + (totB === 1 ? 'billete' : 'billetes') + '</span></div>' : '') + '<div><b>' + Object.keys(paises).length + '</b><span>países</span></div>' +
     '<div><b>' + piezas.filter(function(p){ return p.ambito === "euro"; }).reduce(function(a, p){ return a + cuantas(p); }, 0) + '</b><span>de euro</span></div>' +
     '<div><b>' + piezas.filter(function(p){ return p.caja; }).reduce(function(a, p){ return a + cuantas(p); }, 0) + '</b><span>en la caja</span></div>';
   document.querySelectorAll("#tabs button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.a === ambito)); });
   var nq = norm(q);
   var l = piezas.filter(function(p){
     if (ambito === "caja" && !p.caja) return false;
+    if (ambito === "billetes") return esBillete(p) && (!nq || norm([p.pais, p.anio, p.notas, p.serie, unidad(p), valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0);
     return (ambito === "todas" || ambito === "album" || ambito === "caja" || p.ambito === ambito || (ambito === "mundo" && p.ambito !== "euro")) &&
-      (!nq || norm([p.pais, p.anio, p.notas, unidad(p), valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0);
+      (!nq || norm([p.pais, p.anio, p.notas, p.serie, esBillete(p) ? "billete" : "", unidad(p), valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0);
   });
   var b = $("#bandeja");
-  if (!l.length) { b.innerHTML = '<div class="vacio">' + (ambito === "caja" && !nq ? "La caja está vacía: todo colocado." : piezas.length ? "Nada aquí con esa búsqueda." : "Todavía no hay monedas. Pulsa «Añadir una moneda».") + '</div>'; return; }
+  if (!l.length) { b.innerHTML = '<div class="vacio">' + (ambito === "caja" && !nq ? "La caja está vacía: todo colocado." : ambito === "billetes" && !nq ? "Todavía no hay billetes. Pulsa «Añadir un billete»." : piezas.length ? "Nada aquí con esa búsqueda." : "Todavía no hay monedas. Pulsa «Añadir una moneda».") + '</div>'; return; }
   if (ambito === "album") { b.innerHTML = porAlbum(l); return; }
   var porPais = {};
   l.forEach(function(p){ (porPais[p.pais || "Sin país"] = porPais[p.pais || "Sin país"] || []).push(p); });
   b.innerHTML = Object.keys(porPais).sort(function(a, c){ return a.localeCompare(c, "es"); }).map(function(pa){
     var ps = porPais[pa], porAnio = {};
     ps.forEach(function(p){ var k = p.anio || "¿?"; (porAnio[k] = porAnio[k] || []).push(p); });
-    var n = ps.reduce(function(a, p){ return a + cuantas(p); }, 0);
-    return '<div class="pais"><h3>' + esc(pa) + '<span>' + n + ' ' + (n === 1 ? "moneda" : "monedas") + '</span></h3>' +
+    return '<div class="pais"><h3>' + esc(pa) + '<span>' + cuentaTxt(ps) + '</span></h3>' +
       Object.keys(porAnio).sort(function(x, y){ return (+y || -1) - (+x || -1); }).map(function(an){
         return '<div class="anio"><b>' + esc(an) + '</b><div class="huecos">' +
-          porAnio[an].sort(function(x, y){ return (+x.valor || 0) - (+y.valor || 0) || !!x.conmemorativa - !!y.conmemorativa || String(x.ceca || "").localeCompare(String(y.ceca || "")); }).map(function(p){
+          porAnio[an].sort(function(x, y){ return esBillete(x) - esBillete(y) || (+x.valor || 0) - (+y.valor || 0) || !!x.conmemorativa - !!y.conmemorativa || String(x.ceca || "").localeCompare(String(y.ceca || "")); }).map(function(p){
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
               '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
               (p.ceca ? '<span class="x ceca">' + esc(p.ceca) + '</span>' : "") +
               (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : "") + '</span>' +
-              '<small>' + esc(valorTxt(p)) + (p.ceca ? " · " + esc(p.ceca) : "") + (p.notas ? " · " + esc(p.notas) : "") + '</small>' +
+              '<small>' + esc(valorTxt(p)) + (p.ceca ? " · " + esc(p.ceca) : "") + (p.serie ? " · " + esc(p.serie) : "") + (p.notas ? " · " + esc(p.notas) : "") + '</small>' +
               (dondeCorto(p) ? '<small class="sitio">📍 ' + esc(dondeCorto(p)) + '</small>' : "") + '</button>';
           }).join("") + '</div></div>';
       }).join("") + '</div>';
@@ -145,8 +156,7 @@ function porAlbum(l){
   l.forEach(function(p){ var a = p.caja ? CAJA : (p.album || "Sin álbum"); (por[a] = por[a] || []).push(p); });
   return Object.keys(por).sort(function(x, y){ if (x === CAJA) return -1; if (y === CAJA) return 1; if (x === "Sin álbum") return 1; if (y === "Sin álbum") return -1; return x.localeCompare(y, "es", {numeric:true}); }).map(function(a){
     var hs = {}; por[a].forEach(function(p){ var h = p.hoja || "¿?"; (hs[h] = hs[h] || []).push(p); });
-    var n = por[a].reduce(function(s, p){ return s + cuantas(p); }, 0);
-    return '<div class="pais"><h3>' + esc(a) + '<span>' + n + ' ' + (n === 1 ? "moneda" : "monedas") + '</span></h3>' +
+    return '<div class="pais"><h3>' + esc(a) + '<span>' + cuentaTxt(por[a]) + '</span></h3>' +
       Object.keys(hs).sort(function(x, y){ return (+x || 9999) - (+y || 9999); }).map(function(h){
         return '<div class="anio"><b>' + (a === CAJA ? "" : h === "¿?" ? "Sin hoja" : "Hoja " + esc(h)) + '</b><div class="huecos">' +
           hs[h].sort(function(x, y){ return (+x.pos || 9999) - (+y.pos || 9999); }).map(function(p){
@@ -175,6 +185,9 @@ function cerrar(){ $("#dlg").close(); }
 function formHTML(p){
   var paises = {}; EURO.concat(libro.piezas.map(function(x){ return x.pais; })).forEach(function(x){ if (x) paises[x] = 1; });
   return '<div class="rej">' +
+    '<label class="ancho">Es<div class="chips" id="f_tipo">' +
+      '<button type="button" class="btn sm" data-t="moneda" aria-pressed="' + !esBillete(p) + '">🪙 Moneda</button>' +
+      '<button type="button" class="btn sm" data-t="billete" aria-pressed="' + esBillete(p) + '">💵 Billete</button></div></label>' +
     '<label class="ancho">Es de<div class="chips" id="f_amb">' +
       '<button type="button" class="btn sm" data-v="euro" aria-pressed="' + (p.ambito !== "mundo") + '">Euro</button>' +
       '<button type="button" class="btn sm" data-v="mundo" aria-pressed="' + (p.ambito === "mundo") + '">Del mundo</button></div></label>' +
@@ -184,6 +197,8 @@ function formHTML(p){
       '<div class="chips" id="f_ceca" style="margin-top:6px">' + CECAS.map(function(c){
         return '<button type="button" class="btn sm" data-c="' + c + '" title="' + CECA_SITIO[c] + '" aria-pressed="' + (p.ceca === c) + '">' + c + '</button>'; }).join("") + '</div>' +
       '<div id="f_cecaFalta" class="nota" style="margin-top:6px"></div></div>' +
+    '<label class="ancho" id="f_vBillete">Valor<div class="chips">' + VALORES_BILLETE.map(function(v){
+      return '<button type="button" class="btn sm" data-bval="' + v + '" aria-pressed="' + (esBillete(p) && +p.valor === v) + '">' + v + ' €</button>'; }).join("") + '</div></label>' +
     '<label class="ancho" id="f_vEuro">Valor<div class="chips">' + VALORES_EURO.map(function(v){
       return '<button type="button" class="btn sm" data-val="' + v + '" aria-pressed="' + (+p.valor === v) + '">' + (v < 1 ? Math.round(v * 100) + " c" : v + " €") + '</button>'; }).join("") + '</div>' +
       '<div class="nota" style="margin:10px 0 6px">De colección</div><div class="chips">' + VALORES_COLE.map(function(v){
@@ -192,7 +207,8 @@ function formHTML(p){
         (p.ambito !== "mundo" && p.valor !== "" && p.valor != null && VALORES_EURO.concat(VALORES_COLE).indexOf(+p.valor) < 0 ? esc(p.valor) : "") + '"></div></label>' +
     '<label id="f_vMundo1">Valor<input id="f_valor" inputmode="decimal" value="' + esc(p.valor == null ? "" : p.valor) + '" placeholder="25, 100…"></label>' +
     '<label id="f_vMundo2">Moneda<input id="f_unidad" value="' + esc(p.ambito === "mundo" ? unidad(p) : "") + '" placeholder="pesetas, dólares, francos…"></label>' +
-    '<label>Cuántas tengo<input id="f_cant" type="number" min="1" value="' + esc(cuantas(p)) + '"></label>' +
+    '<label id="f_serieL">Nº de serie<input id="f_serie" autocomplete="off" value="' + esc(p.serie || "") + '" placeholder="Opcional"></label>' +
+    '<label>Cuántos tengo<input id="f_cant" type="number" min="1" value="' + esc(cuantas(p)) + '"></label>' +
     '<label class="chk" style="align-self:end"><input type="checkbox" id="f_conm"' + (p.conmemorativa ? " checked" : "") + '> Conmemorativa</label>' +
     '<label class="ancho">Tema o nota<input id="f_notas" value="' + esc(p.notas || "") + '" placeholder="Conmemorativa de…, ceca, estado…"></label>' +
     '<div class="ancho dondeBox"><b>📍 Dónde está</b>' +
@@ -207,9 +223,9 @@ function formHTML(p){
     '</div></div>' +
   '</div>';
 }
-var fAmbito = "euro", fValor = null, fSitio = "album", fCecas = [];
+var fAmbito = "euro", fValor = null, fSitio = "album", fCecas = [], fTipo = "moneda";
 function prepararForm(p){
-  fAmbito = p.ambito === "mundo" ? "mundo" : "euro"; fValor = p.valor; fSitio = p.caja ? "caja" : "album"; fCecas = p.ceca ? [p.ceca] : [];
+  fAmbito = p.ambito === "mundo" ? "mundo" : "euro"; fValor = p.valor; fTipo = esBillete(p) ? "billete" : "moneda"; fSitio = p.caja ? "caja" : "album"; fCecas = p.ceca ? [p.ceca] : [];
   function verSitio(){
     $("#f_sitioAlbum").style.display = fSitio === "caja" ? "none" : "";
     document.querySelectorAll("#f_sitio button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.s === fSitio)); });
@@ -217,11 +233,24 @@ function prepararForm(p){
   document.querySelectorAll("#f_sitio button").forEach(function(b){ b.addEventListener("click", function(){ fSitio = b.dataset.s; verSitio(); if (fSitio === "album") $("#f_album").focus(); }); });
   verSitio();
   function ver(){
-    $("#f_vEuro").style.display = fAmbito === "euro" ? "" : "none";
+    var bil = fTipo === "billete";
+    $("#f_vEuro").style.display = fAmbito === "euro" && !bil ? "" : "none";
+    $("#f_vBillete").style.display = fAmbito === "euro" && bil ? "" : "none";
+    $("#f_serieL").style.display = bil ? "" : "none";
+    $("#f_conm").parentNode.style.display = bil ? "none" : "";
+    document.querySelectorAll("#f_tipo button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.t === fTipo)); });
+    var h = document.querySelector("#dlgC h2"); if (h && /^Añadir/.test(h.textContent)) h.textContent = bil ? "Añadir un billete" : "Añadir una moneda";
     $("#f_vMundo1").style.display = $("#f_vMundo2").style.display = fAmbito === "euro" ? "none" : "";
     document.querySelectorAll("#f_amb button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.v === fAmbito)); });
   }
   document.querySelectorAll("#f_amb button").forEach(function(b){ b.addEventListener("click", function(){ fAmbito = b.dataset.v; ver(); }); });
+  document.querySelectorAll("#f_tipo button").forEach(function(b){ b.addEventListener("click", function(){
+    if (fTipo === b.dataset.t) return;
+    fTipo = b.dataset.t; fValor = null;
+    document.querySelectorAll("#f_vEuro button, #f_vBillete button").forEach(function(o){ o.setAttribute("aria-pressed", "false"); });
+    ver(); verCeca(); }); });
+  document.querySelectorAll("#f_vBillete button").forEach(function(b){ b.addEventListener("click", function(){
+    fValor = +b.dataset.bval; document.querySelectorAll("#f_vBillete button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); }); }); });
   document.querySelectorAll("#f_vEuro button").forEach(function(b){ b.addEventListener("click", function(){
     fValor = +b.dataset.val; $("#f_vOtro").value = ""; document.querySelectorAll("#f_vEuro button").forEach(function(o){ o.setAttribute("aria-pressed", String(o === b)); }); }); });
   $("#f_vOtro").addEventListener("input", function(){
@@ -235,7 +264,7 @@ function prepararForm(p){
   $("#f_pais").addEventListener("change", alPais);
   /* Ceca: solo Alemania; dice cuáles tienes ya de esa moneda y cuáles faltan */
   function verCeca(){
-    var si = conCeca($("#f_pais").value, fAmbito);
+    var si = fTipo !== "billete" && conCeca($("#f_pais").value, fAmbito);
     $("#f_cecaBox").style.display = si ? "" : "none"; if (!si) return;
     document.querySelectorAll("#f_ceca button").forEach(function(b){ b.setAttribute("aria-pressed", String(fCecas.indexOf(b.dataset.c) >= 0)); });
     var an = $("#f_anio").value.trim(), conm = $("#f_conm").checked, nt = norm($("#f_notas").value);
@@ -266,9 +295,10 @@ function leerForm(p){
   if (fAmbito === "euro") { n.valor = fValor == null || fValor === "" ? "" : +fValor; n.unidad = "euro"; n.divisa = "Euro"; }
   else { var v = $("#f_valor").value.replace(",", ".").trim(); n.valor = v === "" ? "" : (isNaN(+v) ? v : +v); n.unidad = $("#f_unidad").value.trim(); n.divisa = n.unidad; }
   n.cantidad = Math.max(1, +$("#f_cant").value || 1); n.notas = $("#f_notas").value.trim(); n.conmemorativa = $("#f_conm").checked;
-  n.tipo = p.tipo || "moneda"; n.tengo = true;
+  n.tipo = fTipo; n.tengo = true;
+  if (fTipo === "billete") { n.conmemorativa = false; n.serie = $("#f_serie").value.trim(); } else delete n.serie;
   n.caja = fSitio === "caja";
-  n.ceca = conCeca(n.pais, n.ambito) ? (fCecas[0] || "") : "";
+  n.ceca = fTipo !== "billete" && conCeca(n.pais, n.ambito) ? (fCecas[0] || "") : "";
   n.album = n.caja ? "" : $("#f_album").value.trim(); n.hoja = n.caja ? "" : $("#f_hoja").value.trim(); n.pos = n.caja ? "" : $("#f_pos").value.trim();
   return n;
 }
@@ -280,10 +310,11 @@ function guardarPieza(n){
   if (i >= 0) libro.piezas[i] = n; else libro.piezas.push(n);
   guardarTodo(); pintar(); return true;
 }
-function nueva(ant){
+function nueva(ant, tipo){
   if (ant && ant.type) ant = null;
+  tipo = tipo || (ant && ant.tipo) || (ambito === "billetes" ? "billete" : "moneda");
   var aj = libro.ajustes, sig = aj.ultimaPos && !isNaN(+aj.ultimaPos) ? String(+aj.ultimaPos + 1) : "";
-  var p = {id: uid(), ambito: ambito === "mundo" ? "mundo" : "euro", tipo: "moneda", pais: aj.ultimoPais || "", anio: "", valor: null, cantidad: 1, conmemorativa: false, notas: "", tengo: true,
+  var p = {id: uid(), ambito: ambito === "mundo" ? "mundo" : "euro", tipo: tipo, pais: aj.ultimoPais || "", anio: "", valor: null, cantidad: 1, conmemorativa: false, notas: "", tengo: true,
            caja: ambito === "caja" || !!aj.ultimoCaja, album: aj.ultimoAlbum || "", hoja: aj.ultimaHoja || "", pos: sig, alta: new Date().toISOString().slice(0, 10)};
   /* Alemania: la siguiente sale con el mismo año y valor, y la letra que te falta */
   if (ant && ant.ceca) {
@@ -291,9 +322,9 @@ function nueva(ant){
     var tiene = {}; libro.piezas.forEach(function(x){ if (conCeca(x.pais, x.ambito) && String(x.anio) === String(ant.anio) && +x.valor === +ant.valor && !!x.conmemorativa === !!ant.conmemorativa && norm(x.notas) === norm(ant.notas) && x.ceca) tiene[x.ceca] = 1; });
     p.ceca = CECAS.filter(function(c){ return !tiene[c]; })[0] || "";
   }
-  ventana('<h2 style="font-size:24px">Añadir una moneda</h2>' + formHTML(p) + '<div class="ya" id="f_ya" style="display:none"></div>',
+  ventana('<h2 style="font-size:24px">' + (tipo === "billete" ? "Añadir un billete" : "Añadir una moneda") + '</h2>' + formHTML(p) + '<div class="ya" id="f_ya" style="display:none"></div>',
     [["Cancelar", "", cerrar],
-     ["Guardar y otra", "", function(){ var varias = fCecas.length > 1, n = guardarForm(p); if (n) { recordar(n); guardarTodo(); nueva(n.ceca ? n : null); if (!varias) aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio + (n.ceca ? " " + n.ceca : "")); } }],
+     ["Guardar y otra", "", function(){ var varias = fCecas.length > 1, n = guardarForm(p); if (n) { recordar(n); guardarTodo(); nueva(n.ceca ? n : null, n.tipo); if (!varias) aviso("Guardada: " + valorTxt(n) + " de " + n.pais + " " + n.anio + (n.ceca ? " " + n.ceca : "")); } }],
      ["Guardar", "fuerte", function(){ var n = guardarForm(p); if (n) { recordar(n); guardarTodo(); cerrar(); } }]]);
   prepararForm(p);
   if (p.ceca) $("#f_cant").focus(); else if (p.pais) $("#f_anio").focus(); else $("#f_pais").focus();
@@ -316,7 +347,7 @@ function guardarForm(p){
   aviso("Guardadas " + cecas.length + ": " + cecas.join(" ")); return u;
 }
 function sumarOGuardar(n){
-  var ya = libro.piezas.find(function(x){ return x.id !== n.id && norm(x.pais) === norm(n.pais) && String(x.anio) === String(n.anio) &&
+  var ya = libro.piezas.find(function(x){ return x.id !== n.id && esBillete(x) === esBillete(n) && norm(x.serie) === norm(n.serie) && norm(x.pais) === norm(n.pais) && String(x.anio) === String(n.anio) &&
     +x.valor === +n.valor && !!x.conmemorativa === !!n.conmemorativa && norm(x.notas) === norm(n.notas) &&
     !!x.caja === !!n.caja && String(x.ceca || "") === String(n.ceca || "") &&
     (n.caja || !n.album || (norm(x.album) === norm(n.album) && String(x.hoja || "") === String(n.hoja || "") && String(x.pos || "") === String(n.pos || ""))); });
@@ -325,7 +356,7 @@ function sumarOGuardar(n){
 }
 function ficha(id){
   var p = libro.piezas.find(function(x){ return x.id === id; }); if (!p) return;
-  ventana('<h2 style="font-size:24px">' + esc(p.pais || "Moneda") + ' ' + esc(p.anio || "") + '</h2>' +
+  ventana('<h2 style="font-size:24px">' + (esBillete(p) ? "Billete · " : "") + esc(p.pais || "Moneda") + ' ' + esc(p.anio || "") + '</h2>' +
     (donde(p) ? '<p class="ya" style="margin:8px 0 0;font-size:16px">📍 Está en <b>' + esc(donde(p)) + '</b></p>' : '<p class="estado">Todavía no has puesto en qué álbum está.</p>') + formHTML(p),
     [["Borrar", "malo", function(){
         ventana('<p style="font-size:17px">¿Borrar ' + esc(valorTxt(p)) + ' de ' + esc(p.pais) + ' ' + esc(p.anio) + '?</p>',
@@ -341,6 +372,35 @@ $("#tabs").addEventListener("click", function(e){ var b = e.target.closest("butt
 combo($("#busca"), function(x){ $("#busca").value = x; q = x; if (ambito === "euro" || ambito === "mundo") ambito = "todas"; pintar(); });
 var tq; $("#busca").addEventListener("input", function(e){ clearTimeout(tq); tq = setTimeout(function(){ q = e.target.value; pintar(); }, 180); });
 $("#bandeja").addEventListener("click", function(e){ var h = e.target.closest(".hueco"); if (h) ficha(h.dataset.id); });
-$("#manoBtn").addEventListener("click", nueva);
+$("#manoBtn").addEventListener("click", function(){ nueva(null, "moneda"); });
+/* Billetes: su pestaña, su botón y su forma (rectángulo con el color de cada billete) */
+(function(){
+  var st = document.createElement("style");
+  st.textContent =
+    ".disco.billete{width:88px;height:48px;border-radius:5px;margin:12px 0;font:650 15px/1 Fraunces,serif;color:#1d2a22;" +
+      "background:linear-gradient(135deg,#eef3e6,#b9cfa9 55%,#86a476);box-shadow:0 4px 8px rgba(0,0,0,.45),inset 0 0 0 3px rgba(255,255,255,.35)}" +
+    ".disco.billete.b5{background:linear-gradient(135deg,#f1f1f1,#b8b8b8 55%,#8b8b8b)}" +
+    ".disco.billete.b10{background:linear-gradient(135deg,#ffd9d3,#e57c6c 55%,#b8473a);color:#2b0d08}" +
+    ".disco.billete.b20{background:linear-gradient(135deg,#d6e6ff,#7aa6e0 55%,#3f6fae);color:#0b1d36}" +
+    ".disco.billete.b50{background:linear-gradient(135deg,#ffe3c4,#f0a058 55%,#c26e24);color:#2e1604}" +
+    ".disco.billete.b100{background:linear-gradient(135deg,#d9f2dc,#79c287 55%,#3f8a50);color:#0b2612}" +
+    ".disco.billete.b200{background:linear-gradient(135deg,#fff4c9,#e6c45c 55%,#b08b25);color:#2b2104}" +
+    ".disco.billete.b500{background:linear-gradient(135deg,#eadcf7,#a987cf 55%,#6f4d99);color:#1c0b30}" +
+    ".hueco:hover .disco.billete{transform:translateY(-2px)}";
+  document.head.appendChild(st);
+  var tabs = $("#tabs");
+  if (tabs && !tabs.querySelector('[data-a="billetes"]')) {
+    var t = document.createElement("button"); t.dataset.a = "billetes"; t.setAttribute("aria-pressed", "false"); t.textContent = "💵 Billetes";
+    var ref = tabs.querySelector('[data-a="todas"]'); tabs.insertBefore(t, ref ? ref.nextSibling : null);
+  }
+  var mb = $("#manoBtn");
+  if (mb && !$("#billeteBtn")) {
+    var b = document.createElement("button"); b.className = "btn"; b.id = "billeteBtn"; b.type = "button";
+    b.style.cssText = "width:100%;margin-top:8px;font-size:16px;padding:14px;border-radius:16px";
+    b.textContent = "💵 Añadir un billete";
+    mb.parentNode.insertBefore(b, mb.nextSibling);
+    b.addEventListener("click", function(){ nueva(null, "billete"); });
+  }
+})();
 pintar();
 })();
