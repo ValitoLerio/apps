@@ -543,7 +543,9 @@ function imprimir(html){
     var st = document.createElement("style"); st.id = "mon-imp-css";
     st.textContent = "#mon-imprimir{display:none}@media print{@page{size:A4 portrait;margin:12mm}" +
       "body.mon-imp>*:not(#mon-imprimir){display:none!important}body.mon-imp{background:#fff!important;color:#000!important;margin:0}" +
-      "body.mon-imp #mon-imprimir{display:block!important;color:#000}#mon-imprimir *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}";
+      "html,body.mon-imp{width:auto!important;min-width:0!important;overflow:visible!important}" +
+      "body.mon-imp #mon-imprimir{display:block!important;color:#000;width:100%!important;max-width:186mm!important;margin:0!important;padding:0!important}" +
+      "#mon-imprimir table{width:100%!important;max-width:186mm!important}#mon-imprimir *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}";
     document.head.appendChild(st);
   }
   document.body.classList.add("mon-imp");
@@ -553,6 +555,9 @@ function imprimir(html){
 }
 function ventanaImprimir(){
   var als = albumes(); if (!als.length) als = ["Sin álbum"];
+  /* primero el álbum con más monedas */
+  var cuenta = {}; libro.piezas.forEach(function(p){ if (p.album) cuenta[p.album] = (cuenta[p.album] || 0) + 1; });
+  als.sort(function(x, y){ return (cuenta[y] || 0) - (cuenta[x] || 0); });
   var modo = "hojas", album = als[0];
   ventana('<h2 style="font-size:24px">Imprimir en A4</h2>' +
     '<p class="nota" style="margin:6px 0 12px">Como tus hojas: país, moneda, año, hoja y posición.</p>' +
@@ -560,7 +565,7 @@ function ventanaImprimir(){
       '<button type="button" class="btn sm" data-m="hojas" aria-pressed="true">📄 Cada hoja en su folio</button>' +
       '<button type="button" class="btn sm" data-m="paises" aria-pressed="false">🌍 Lista por países</button></div></label>' +
     '<label style="font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px;margin-top:12px">Álbum<select id="imp_album">' +
-      als.map(function(a){ return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join("") +
+      als.map(function(a){ return '<option value="' + esc(a) + '">' + esc(a) + (cuenta[a] ? ' (' + cuenta[a] + ' monedas)' : '') + '</option>'; }).join("") +
       '<option value="__todo" id="imp_todo" hidden>Toda la colección (con caja y repetidas)</option></select></label>' +
     '<div id="imp_info" class="nota" style="margin-top:10px"></div>',
     [["Cerrar", "", cerrar], ["🖨️ Imprimir", "fuerte", function(){ var h = imprimirHTML(modo, album); cerrar(); imprimir(h); }]]);
