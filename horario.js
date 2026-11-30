@@ -4033,6 +4033,7 @@ function planPersonas(p){
     var g = p.gente[s.id];
     if (g && g.grupo !== 'no' && s.fijo && s.fijo.exacto && s.fijo.ini && s.fijo.fin) {
       g.grupo = 'fijo'; g.fijoH = parseInt(s.fijo.ini, 10);
+      if (parseInt(s.fijo.ini, 10) >= 12) g.abre = false;   /* el de noche no abre */
     }
   });
   /* El día que libra cada uno manda el de Personal, si lo tiene puesto */
