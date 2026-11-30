@@ -4419,6 +4419,24 @@ function planRellenar(){
       }
       /* Maximo de dias seguidos trabajando */
       if (MAXSEG && rachaAntes(s.id, dia) >= MAXSEG) {
+        /* Si su fiesta de la semana aun no ha llegado, se adelanta a hoy
+           en vez de darle un dia mas: libra uno, no dos. */
+        var fSuya = (fMov == null ? g.fest : fMov);
+        var adel = (fSuya != null && fSuya >= 0) ? (fSuya + 6) % 7 - (fecha.getDay() + 6) % 7 : 0;
+        var fLuego = adel > 0 ? new Date(dia.y, dia.m, dia.d + adel) : null;
+        var dLuego = fLuego ? {y:fLuego.getFullYear(), m:fLuego.getMonth(), d:fLuego.getDate()} : null;
+        var enRango = dLuego && dias.some(function(x){ return x.y === dLuego.y && x.m === dLuego.m && x.d === dLuego.d; });
+        var cLuego = dLuego ? gcAt(s.id, dLuego) : null;
+        /* Su fiesta de ese dia puede estar ya puesta (las fiestas salen
+           siempre en el horario): se quita para que ese dia trabaje. */
+        var libreLuego = enRango && (!cLuego || (cLuego.estado === 'festivo' && !cLuego.nota));
+        if (adel > 0 && libreLuego) {
+          if (cLuego) delete sched[dLuego.y][dLuego.m][s.id][dLuego.d];
+          festMov[s.id + '|' + sem] = fecha.getDay();
+          poner(s.id, dia, {estado:'festivo', nota:''});
+          avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + s.name + ' libra este día en vez del ' + DC_FULL[fSuya] + ' (lleva ' + MAXSEG + ' días seguidos)');
+          return;
+        }
         poner(s.id, dia, {estado:'festivo', nota:'Descanso'});
         avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + s.name + ' descansa (lleva ' + MAXSEG + ' días seguidos)');
         return;
