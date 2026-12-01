@@ -100,6 +100,7 @@ dialog::backdrop{background:rgba(5,15,11,.55)}
 .nota{font-size:13px;color:#6b6b6b;font-weight:400}
 .disco .x.pos{left:-4px;right:auto;background:#fff;color:#14201b}
 .chips button{min-width:58px}
+#albumVista button[aria-pressed=true]{background:var(--brass);color:#1b1404;border-color:var(--brass)}
 .disco.falta{background:none;border:2px dashed rgba(255,255,255,.5);box-shadow:none;color:#cfe0d7;font:600 13px Inter,sans-serif}
 .chips button[aria-pressed=true]{background:var(--velvet);color:#fff;border-color:var(--velvet)}
 </style>
@@ -139,7 +140,7 @@ dialog::backdrop{background:rgba(5,15,11,.55)}
 
 <dialog id="dlg"><form method="dialog" id="dlgF"><div class="dl-c" id="dlgC"></div><div class="dl-p" id="dlgP"></div></form></dialog>
 
-<script src="sync.js?v=202612011120"></script>
+<script src="sync.js?v=202612011123"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -156,7 +157,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202612011120' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202612011123' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -204,7 +205,7 @@ if (!window.Sync) (function(){
 
   Sync.iniciar('coleccion').then(function(){
     var s = document.createElement('script');
-    s.src = 'monedas.js?v=202612011120' + Date.now();
+    s.src = 'monedas.js?v=202612011123' + Date.now();
     s.onload = function(){ capa.remove(); };
     s.onerror = function(){ reintentarJS(s, 'monedas.js', sub); };
     document.body.appendChild(s);

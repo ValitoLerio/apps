@@ -222,7 +222,17 @@ function porAlbum(l){
   var por = {};
   var CAJA = "📦 En la caja", REPE = "🔁 Repetidas";
   l.forEach(function(p){ var a = p.repe ? REPE : p.caja ? CAJA : (p.album || "Sin álbum"); (por[a] = por[a] || []).push(p); });
-  return Object.keys(por).sort(function(x, y){ if (x === CAJA) return -1; if (y === CAJA) return 1; if (x === REPE) return 1; if (y === REPE) return -1; if (x === "Sin álbum") return 1; if (y === "Sin álbum") return -1; return x.localeCompare(y, "es", {numeric:true}); }).map(function(a){
+  var keys = Object.keys(por).sort(function(x, y){ if (x === CAJA) return -1; if (y === CAJA) return 1; if (x === REPE) return 1; if (y === REPE) return -1; if (x === "Sin álbum") return 1; if (y === "Sin álbum") return -1; return x.localeCompare(y, "es", {numeric:true}); });
+  /* Un álbum cada vez: se pasa de uno a otro con los botones de arriba.
+     Buscando se ven todos, para encontrar la moneda esté donde esté. */
+  var sel = libro.ajustes.albumVista;
+  if (sel !== "__todos" && keys.indexOf(sel) < 0) sel = keys.filter(function(k){ return k !== CAJA && k !== REPE && k !== "Sin álbum"; })[0] || keys[0];
+  var buscando = !!norm(q), ver = buscando || sel === "__todos" ? keys : [sel];
+  var chips = '<div class="chips" id="albumVista" style="margin:0 0 18px">' + keys.map(function(k){
+      var n = por[k].filter(function(p){ return p.tengo !== false; }).reduce(function(a, p){ return a + cuantas(p); }, 0);
+      return '<button type="button" class="btn sm" data-al="' + esc(k) + '" aria-pressed="' + (!buscando && k === sel) + '">' + esc(k) + ' <span style="opacity:.7;font-weight:500">' + n + '</span></button>';
+    }).join("") + '<button type="button" class="btn sm" data-al="__todos" aria-pressed="' + (!buscando && sel === "__todos") + '">Todos</button></div>';
+  return chips + ver.map(function(a){
     var hs = {}; por[a].forEach(function(p){ var h = p.hoja || "¿?"; (hs[h] = hs[h] || []).push(p); });
     var tiene = por[a].filter(function(p){ return p.tengo !== false; }), nf = por[a].length - tiene.length;
     return '<div class="pais"><h3>' + esc(a) + '<span>' + cuentaTxt(tiene) + (nf ? ' · faltan ' + nf : '') + '</span></h3>' +
@@ -605,6 +615,8 @@ $("#tabs").addEventListener("click", function(e){ var b = e.target.closest("butt
 combo($("#busca"), function(x){ $("#busca").value = x; q = x; if (ambito === "euro" || ambito === "mundo") ambito = "todas"; pintar(); });
 var tq; $("#busca").addEventListener("input", function(e){ clearTimeout(tq); tq = setTimeout(function(){ q = e.target.value; pintar(); }, 180); });
 $("#bandeja").addEventListener("click", function(e){
+  var al = e.target.closest("#albumVista button");
+  if (al) { libro.ajustes.albumVista = al.dataset.al; if (q) { q = ""; $("#busca").value = ""; } pintar(); window.scrollTo({top: $("#bandeja").getBoundingClientRect().top + scrollY - 80, behavior: "smooth"}); return; }
   var r = e.target.closest("#repeVista button");
   if (r) { repeVista = r.dataset.r; libro.ajustes.repeVista = repeVista; pintar(); return; }
   var h = e.target.closest(".hueco"); if (h) ficha(h.dataset.id); });
