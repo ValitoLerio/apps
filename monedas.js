@@ -170,6 +170,7 @@ function pintar(){
       (!nq || norm([p.pais, p.anio, p.notas, p.serie, esBillete(p) ? "billete" : "", unidad(p), valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0);
   });
   var b = $("#bandeja");
+  if (ambito === "conm") { b.innerHTML = conmHTML(nq); return; }
   /* Las que faltan: todas juntas por país, con el hueco donde van */
   if (ambito === "faltan") {
     var fl = libro.piezas.filter(function(p){ return p.tengo === false && (!nq || norm([p.pais, p.anio, p.notas, valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0); });
@@ -226,6 +227,67 @@ function porPaisHTML(l){
           }).join("") + '</div></div>';
       }).join("") + '</div>';
   }).join("");
+}
+
+/* ── Conmemorativas de 2 €: todas las de cada país, las que tienes y las que faltan ──
+   El catálogo está en monedas-catalogo.js; se carga la primera vez. */
+var STOP = {"anos":1,"del":1,"las":1,"los":1,"por":1,"con":1,"una":1,"para":1,"aniversario":1,"muerte":1,"nacimiento":1,"centenario":1};
+function palabras(t){ return norm(t).replace(/[^a-z0-9ñ ]/g, " ").split(/\s+/).filter(function(w){ return w.length >= 4 && !STOP[w]; }); }
+function cargarCatalogo(){
+  if (window.CATALOGO_2E || cargarCatalogo.va) return; cargarCatalogo.va = 1;
+  var sc = document.createElement("script"), v = (document.querySelector('script[src*="sync.js"]') || {}).src || "";
+  v = (v.match(/v=(\d+)/) || [])[1] || Date.now();
+  sc.src = "monedas-catalogo.js?v=" + v;
+  sc.onload = function(){ pintar(); };
+  sc.onerror = function(){ var s2 = document.createElement("script"); s2.src = (window.WEB_APPS || "") + "monedas-catalogo.js?v=" + v; s2.onload = function(){ pintar(); }; document.body.appendChild(s2); };
+  document.body.appendChild(sc);
+}
+/* Para cada país: qué moneda del catálogo tienes (por año y por el tema) */
+function conmDe(pais){
+  var cat = window.CATALOGO_2E.filter(function(c){ return norm(c.pais) === norm(pais); }).map(function(c, i){ return {c: c, i: i, p: null}; });
+  var mias = libro.piezas.filter(function(p){ return p.tengo !== false && p.ambito === "euro" && !esBillete(p) && +p.valor === 2 && p.conmemorativa && norm(p.pais) === norm(pais); });
+  var usadas = {};
+  /* primero por el tema, luego las que no tienen tema van a la primera libre de su año */
+  mias.forEach(function(p){
+    var pw = palabras(p.notas), mejor = null, pm = 0;
+    cat.forEach(function(e){ if (e.p || String(e.c.anio) !== String(p.anio) || !pw.length) return;
+      var ew = palabras(e.c.tema), n = pw.filter(function(w){ return ew.some(function(x){ return x === w || (w.length > 5 && x.indexOf(w.slice(0, 5)) === 0); }); }).length;
+      if (n > pm) { pm = n; mejor = e; } });
+    if (mejor) { mejor.p = p; usadas[p.id] = 1; }
+  });
+  mias.forEach(function(p){
+    if (usadas[p.id]) return;
+    var e = cat.filter(function(e){ return !e.p && String(e.c.anio) === String(p.anio); })[0];
+    if (e) { e.p = p; usadas[p.id] = 1; }
+  });
+  return {cat: cat, sobran: mias.filter(function(p){ return !usadas[p.id]; })};
+}
+var conmPais = libro.ajustes.conmPais || "España";
+function conmHTML(nq){
+  if (!window.CATALOGO_2E) { cargarCatalogo(); return '<div class="vacio">Cargando el catálogo…</div>'; }
+  var paises = EURO.filter(function(pa){ return window.CATALOGO_2E.some(function(c){ return c.pais === pa; }); });
+  var res = {}; paises.forEach(function(pa){ res[pa] = conmDe(pa); });
+  var tot = 0, ten = 0; paises.forEach(function(pa){ tot += res[pa].cat.length; ten += res[pa].cat.filter(function(e){ return e.p; }).length; });
+  if (paises.indexOf(conmPais) < 0 && conmPais !== "__todos") conmPais = "España";
+  var chips = '<p style="margin:0 0 12px;color:#cfe0d7">Tienes <b>' + ten + '</b> de <b>' + tot + '</b> conmemorativas de 2 €. Toca una que falte para añadirla.</p>' +
+    '<div class="chips" id="conmPaises" style="margin:0 0 18px">' + paises.map(function(pa){
+      var n = res[pa].cat.length, t = res[pa].cat.filter(function(e){ return e.p; }).length;
+      return '<button type="button" class="btn sm" data-cp="' + esc(pa) + '" aria-pressed="' + (!nq && pa === conmPais) + '">' + esc(pa) + ' <span style="opacity:.7;font-weight:500">' + t + '/' + n + '</span></button>';
+    }).join("") + '<button type="button" class="btn sm" data-cp="__todos" aria-pressed="' + (!nq && conmPais === "__todos") + '">Todos</button></div>';
+  var ver = nq || conmPais === "__todos" ? paises : [conmPais];
+  return chips + ver.map(function(pa){
+    var r = res[pa], l = r.cat.filter(function(e){ return !nq || norm([pa, e.c.anio, e.c.tema, e.p ? "tengo" : "falta"].join(" ")).indexOf(nq) >= 0; });
+    if (!l.length) return "";
+    var t = r.cat.filter(function(e){ return e.p; }).length;
+    return '<div class="pais"><h3>' + esc(pa) + '<span>tienes ' + t + ' de ' + r.cat.length + ' · faltan ' + (r.cat.length - t) + '</span></h3>' +
+      '<div class="huecos" style="padding:4px 0 8px">' + l.slice().sort(function(x, y){ return String(x.c.anio).localeCompare(String(y.c.anio)) || x.i - y.i; }).map(function(e){
+          if (e.p) return '<button class="hueco" type="button" data-id="' + esc(e.p.id) + '" title="' + esc(e.c.tema) + '">' +
+            '<span class="disco e2 conm">2 €' + (cuantas(e.p) > 1 ? '<span class="x">×' + cuantas(e.p) + '</span>' : '') + '</span>' +
+            '<small>' + esc(e.c.anio) + ' · ' + esc(e.c.tema) + '</small>' + (dondeCorto(e.p) ? '<small class="sitio">📍 ' + esc(dondeCorto(e.p)) + '</small>' : '') + '</button>';
+          return '<button class="hueco" type="button" data-falta="' + esc(pa) + '|' + esc(e.c.anio) + '|' + esc(e.c.tema) + '" title="Falta: ' + esc(e.c.tema) + '">' +
+            '<span class="disco falta">Falta</span><small>' + esc(e.c.anio) + ' · ' + esc(e.c.tema) + '</small>' + (e.c.comun ? '<small class="sitio">común</small>' : '') + '</button>';
+        }).join("") + '</div>' + (r.sobran.length ? '<p style="color:#cfe0d7;font-size:14px">Además tienes ' + r.sobran.length + ' más de ' + esc(pa) + ' que no sé cuál son o serán repetidas: ' + r.sobran.map(function(p){ return esc((p.anio || "¿?") + " (" + (dondeCorto(p) || "sin sitio") + ")"); }).join(", ") + '. Tócalas en su sitio y ponles el tema.</p>' : '') + '</div>';
+  }).join("") || '<div class="vacio">Nada aquí con esa búsqueda.</div>';
 }
 
 /* Por álbum: cada álbum, sus hojas y en cada hoja las monedas por posición */
@@ -468,10 +530,12 @@ function quitarFalta(n){
 }
 function nueva(ant, tipo){
   if (ant && ant.type) ant = null;
+  var pre = ant && ant.preset; if (pre) ant = null;
   tipo = tipo || (ant && ant.tipo) || (ambito === "billetes" ? "billete" : "moneda");
   var aj = libro.ajustes, sig = aj.ultimaPos && !isNaN(+aj.ultimaPos) ? String(+aj.ultimaPos + 1) : "";
   var p = {id: uid(), ambito: ambito === "mundo" ? "mundo" : "euro", tipo: tipo, pais: aj.ultimoPais || "", anio: "", valor: null, cantidad: 1, conmemorativa: false, notas: "", tengo: true,
            caja: ambito === "caja" || !!aj.ultimoCaja, album: aj.ultimoAlbum || "", hoja: aj.ultimaHoja || "", pos: sig, alta: new Date().toISOString().slice(0, 10)};
+  if (pre) Object.assign(p, pre);
   /* Alemania: la siguiente sale con el mismo año y valor, y la letra que te falta */
   if (ant && ant.ceca) {
     p.ambito = ant.ambito; p.pais = ant.pais; p.anio = ant.anio; p.valor = ant.valor; p.conmemorativa = ant.conmemorativa; p.notas = ant.notas;
@@ -626,6 +690,10 @@ $("#tabs").addEventListener("click", function(e){ var b = e.target.closest("butt
 combo($("#busca"), function(x){ $("#busca").value = x; q = x; if (ambito === "euro" || ambito === "mundo") ambito = "todas"; pintar(); });
 var tq; $("#busca").addEventListener("input", function(e){ clearTimeout(tq); tq = setTimeout(function(){ q = e.target.value; pintar(); }, 180); });
 $("#bandeja").addEventListener("click", function(e){
+  var cp = e.target.closest("#conmPaises button");
+  if (cp) { conmPais = libro.ajustes.conmPais = cp.dataset.cp; if (q) { q = ""; $("#busca").value = ""; } pintar(); return; }
+  var fa = e.target.closest("[data-falta]");
+  if (fa) { var x = fa.dataset.falta.split("|"); nueva({preset: {ambito: "euro", pais: x[0], anio: x[1], valor: 2, conmemorativa: true, notas: x[2]}}, "moneda"); return; }
   var al = e.target.closest("#albumVista button");
   if (al) { libro.ajustes.albumVista = al.dataset.al; if (q) { q = ""; $("#busca").value = ""; } pintar(); window.scrollTo({top: $("#bandeja").getBoundingClientRect().top + scrollY - 80, behavior: "smooth"}); return; }
   var r = e.target.closest("#repeVista button");
@@ -651,6 +719,10 @@ $("#manoBtn").addEventListener("click", function(){ nueva(null, "moneda"); });
   if (tabs && !tabs.querySelector('[data-a="billetes"]')) {
     var t = document.createElement("button"); t.dataset.a = "billetes"; t.setAttribute("aria-pressed", "false"); t.textContent = "💵 Billetes";
     var ref = tabs.querySelector('[data-a="todas"]'); tabs.insertBefore(t, ref ? ref.nextSibling : null);
+  }
+  if (tabs && !tabs.querySelector('[data-a="conm"]')) {
+    var tc = document.createElement("button"); tc.dataset.a = "conm"; tc.setAttribute("aria-pressed", "false"); tc.textContent = "⭐ Conmemorativas";
+    var r2 = tabs.querySelector('[data-a="album"]'); tabs.insertBefore(tc, r2 ? r2.nextSibling : null);
   }
   if (tabs && !tabs.querySelector('[data-a="faltan"]')) {
     var tf = document.createElement("button"); tf.dataset.a = "faltan"; tf.setAttribute("aria-pressed", "false"); tf.textContent = "❌ Faltan";
