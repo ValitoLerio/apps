@@ -170,6 +170,13 @@ function pintar(){
       (!nq || norm([p.pais, p.anio, p.notas, p.serie, esBillete(p) ? "billete" : "", unidad(p), valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0);
   });
   var b = $("#bandeja");
+  /* Las que faltan: todas juntas por país, con el hueco donde van */
+  if (ambito === "faltan") {
+    var fl = libro.piezas.filter(function(p){ return p.tengo === false && (!nq || norm([p.pais, p.anio, p.notas, valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")).indexOf(nq) >= 0); });
+    b.innerHTML = fl.length ? '<p style="margin:0 0 16px;color:#cfe0d7">Te faltan <b>' + fl.length + '</b>. Cuando consigas una, tócala y pulsa Guardar.</p>' + porPaisHTML(fl)
+                            : '<div class="vacio">' + (nq ? "Nada aquí con esa búsqueda." : "No te falta ninguna.") + '</div>';
+    return;
+  }
   if (!l.length && ambito === "repe" && !nq) { b.innerHTML = '<div class="vacio">No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas».</div>'; return; }
   if (!l.length) { b.innerHTML = '<div class="vacio">' + (ambito === "caja" && !nq ? "La caja está vacía: todo colocado." : ambito === "repe" && !nq ? "No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas»." : ambito === "billetes" && !nq ? "Todavía no hay billetes. Pulsa «Añadir un billete»." : piezas.length ? "Nada aquí con esa búsqueda." : "Todavía no hay monedas. Pulsa «Añadir una moneda».") + '</div>'; return; }
   if (ambito === "album") {
@@ -202,10 +209,14 @@ function porPaisHTML(l){
   return Object.keys(porPais).sort(function(a, c){ return a.localeCompare(c, "es"); }).map(function(pa){
     var ps = porPais[pa], porAnio = {};
     ps.forEach(function(p){ var k = p.anio || "¿?"; (porAnio[k] = porAnio[k] || []).push(p); });
-    return '<div class="pais"><h3>' + esc(pa) + '<span>' + cuentaTxt(ps) + '</span></h3>' +
+    var tienePs = ps.filter(function(p){ return p.tengo !== false; });
+    return '<div class="pais"><h3>' + esc(pa) + '<span>' + (tienePs.length ? cuentaTxt(tienePs) : 'faltan ' + ps.length) + '</span></h3>' +
       Object.keys(porAnio).sort(function(x, y){ return (+y || -1) - (+x || -1); }).map(function(an){
         return '<div class="anio"><b>' + esc(an) + '</b><div class="huecos">' +
           porAnio[an].sort(function(x, y){ return esBillete(x) - esBillete(y) || (+x.valor || 0) - (+y.valor || 0) || !!x.conmemorativa - !!y.conmemorativa || String(x.ceca || "").localeCompare(String(y.ceca || "")); }).map(function(p){
+            if (p.tengo === false) return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="Falta: ' + esc(p.notas || "") + '">' +
+              '<span class="disco falta">' + esc(valorTxt(p)) + '</span>' +
+              '<small>' + esc(p.notas || "Falta") + '</small>' + (dondeCorto(p) ? '<small class="sitio">📍 ' + esc(dondeCorto(p)) + '</small>' : "") + '</button>';
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
               '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
               (p.ceca ? '<span class="x ceca">' + esc(p.ceca) + '</span>' : "") +
@@ -640,6 +651,10 @@ $("#manoBtn").addEventListener("click", function(){ nueva(null, "moneda"); });
   if (tabs && !tabs.querySelector('[data-a="billetes"]')) {
     var t = document.createElement("button"); t.dataset.a = "billetes"; t.setAttribute("aria-pressed", "false"); t.textContent = "💵 Billetes";
     var ref = tabs.querySelector('[data-a="todas"]'); tabs.insertBefore(t, ref ? ref.nextSibling : null);
+  }
+  if (tabs && !tabs.querySelector('[data-a="faltan"]')) {
+    var tf = document.createElement("button"); tf.dataset.a = "faltan"; tf.setAttribute("aria-pressed", "false"); tf.textContent = "❌ Faltan";
+    tabs.appendChild(tf);
   }
   if (tabs && !tabs.querySelector('[data-a="repe"]')) {
     var tr = document.createElement("button"); tr.dataset.a = "repe"; tr.setAttribute("aria-pressed", "false"); tr.textContent = "🔁 Repetidas";
