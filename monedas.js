@@ -172,7 +172,11 @@ function pintar(){
   var b = $("#bandeja");
   if (!l.length && ambito === "repe" && !nq) { b.innerHTML = '<div class="vacio">No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas».</div>'; return; }
   if (!l.length) { b.innerHTML = '<div class="vacio">' + (ambito === "caja" && !nq ? "La caja está vacía: todo colocado." : ambito === "repe" && !nq ? "No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas»." : ambito === "billetes" && !nq ? "Todavía no hay billetes. Pulsa «Añadir un billete»." : piezas.length ? "Nada aquí con esa búsqueda." : "Todavía no hay monedas. Pulsa «Añadir una moneda».") + '</div>'; return; }
-  if (ambito === "album") { b.innerHTML = porAlbum(l); return; }
+  if (ambito === "album") {
+    /* Las que faltan ocupan su hueco en el álbum, marcadas como «Falta» */
+    var faltan = libro.piezas.filter(function(p){ return p.tengo === false && p.album && (!nq || norm([p.pais, p.anio, p.notas, valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : "", "falta"].join(" ")).indexOf(nq) >= 0); });
+    b.innerHTML = porAlbum(l.concat(faltan)); return;
+  }
   /* Repetidas: primero las monedas y luego los billetes, cada uno con su título */
   if (ambito === "repe") {
     var mon = l.filter(function(p){ return !esBillete(p); }), bil = l.filter(esBillete);
@@ -220,10 +224,14 @@ function porAlbum(l){
   l.forEach(function(p){ var a = p.repe ? REPE : p.caja ? CAJA : (p.album || "Sin álbum"); (por[a] = por[a] || []).push(p); });
   return Object.keys(por).sort(function(x, y){ if (x === CAJA) return -1; if (y === CAJA) return 1; if (x === REPE) return 1; if (y === REPE) return -1; if (x === "Sin álbum") return 1; if (y === "Sin álbum") return -1; return x.localeCompare(y, "es", {numeric:true}); }).map(function(a){
     var hs = {}; por[a].forEach(function(p){ var h = p.hoja || "¿?"; (hs[h] = hs[h] || []).push(p); });
-    return '<div class="pais"><h3>' + esc(a) + '<span>' + cuentaTxt(por[a]) + '</span></h3>' +
+    var tiene = por[a].filter(function(p){ return p.tengo !== false; }), nf = por[a].length - tiene.length;
+    return '<div class="pais"><h3>' + esc(a) + '<span>' + cuentaTxt(tiene) + (nf ? ' · faltan ' + nf : '') + '</span></h3>' +
       Object.keys(hs).sort(function(x, y){ return (+x || 9999) - (+y || 9999); }).map(function(h){
         return '<div class="anio"><b>' + (a === CAJA || a === REPE ? "" : h === "¿?" ? "Sin hoja" : "Hoja " + esc(h)) + '</b><div class="huecos">' +
           hs[h].sort(function(x, y){ return (+x.pos || 9999) - (+y.pos || 9999); }).map(function(p){
+            if (p.tengo === false) return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="Falta: ' + esc(p.notas || "") + '">' +
+              '<span class="disco falta">Falta' + (p.pos ? '<span class="x pos">' + esc(p.pos) + '</span>' : "") + '</span>' +
+              '<small>' + esc(p.pais || "") + ' ' + esc(p.anio || "") + '</small>' + (p.notas ? '<small class="sitio">' + esc(p.notas) + '</small>' : '') + '</button>';
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
               '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
               (p.ceca ? '<span class="x ceca">' + esc(p.ceca) + '</span>' : "") +
@@ -430,7 +438,12 @@ function guardarPieza(n){
   if (n.valor === "" || n.valor == null) { aviso("Elige el valor."); return false; }
   var i = libro.piezas.findIndex(function(x){ return x.id === n.id; });
   if (i >= 0) libro.piezas[i] = n; else libro.piezas.push(n);
+  quitarFalta(n);
   guardarTodo(); pintar(); return true;
+}
+function quitarFalta(n){
+  if (n.tengo === false || n.caja || n.repe || !n.album || !n.pos) return;
+  libro.piezas = libro.piezas.filter(function(x){ return !(x.tengo === false && x.id !== n.id && norm(x.album) === norm(n.album) && String(x.hoja || "") === String(n.hoja || "") && String(x.pos || "") === String(n.pos || "")); });
 }
 function nueva(ant, tipo){
   if (ant && ant.type) ant = null;
@@ -469,7 +482,7 @@ function guardarForm(p){
   aviso("Guardadas " + cecas.length + ": " + cecas.join(" ")); return u;
 }
 function sumarOGuardar(n){
-  var ya = libro.piezas.find(function(x){ return x.id !== n.id && esBillete(x) === esBillete(n) && norm(x.serie) === norm(n.serie) && norm(x.pais) === norm(n.pais) && String(x.anio) === String(n.anio) &&
+  var ya = libro.piezas.find(function(x){ return x.id !== n.id && x.tengo !== false && esBillete(x) === esBillete(n) && norm(x.serie) === norm(n.serie) && norm(x.pais) === norm(n.pais) && String(x.anio) === String(n.anio) &&
     +x.valor === +n.valor && !!x.conmemorativa === !!n.conmemorativa && norm(x.notas) === norm(n.notas) &&
     !!x.caja === !!n.caja && !!x.repe === !!n.repe && String(x.ceca || "") === String(n.ceca || "") &&
     (n.caja || n.repe || !n.album || (norm(x.album) === norm(n.album) && String(x.hoja || "") === String(n.hoja || "") && String(x.pos || "") === String(n.pos || ""))); });
@@ -480,8 +493,9 @@ function sumarOGuardar(n){
 }
 function ficha(id){
   var p = libro.piezas.find(function(x){ return x.id === id; }); if (!p) return;
-  ventana('<h2 style="font-size:24px">' + (esBillete(p) ? "Billete · " : "") + esc(p.pais || "Moneda") + ' ' + esc(p.anio || "") + '</h2>' +
-    (donde(p) ? '<p class="ya" style="margin:8px 0 0;font-size:16px">📍 Está en <b>' + esc(donde(p)) + '</b></p>' : '<p class="estado">Todavía no has puesto en qué álbum está.</p>') + formHTML(p),
+  ventana('<h2 style="font-size:24px">' + (p.tengo === false ? "Falta · " : "") + (esBillete(p) ? "Billete · " : "") + esc(p.pais || "Moneda") + ' ' + esc(p.anio || "") + '</h2>' +
+    (p.tengo === false ? '<p class="ya" style="margin:8px 0 0;font-size:16px">Esta te falta' + (p.notas ? ': <b>' + esc(p.notas) + '</b>' : '') + '. Su hueco es <b>' + esc(donde(p)) + '</b>. Cuando la tengas, pulsa <b>Guardar</b> y queda puesta.</p>' : '') +
+    (p.tengo === false ? '' : donde(p) ? '<p class="ya" style="margin:8px 0 0;font-size:16px">📍 Está en <b>' + esc(donde(p)) + '</b></p>' : '<p class="estado">Todavía no has puesto en qué álbum está.</p>') + formHTML(p),
     [["Borrar", "malo", function(){
         ventana('<p style="font-size:17px">¿Borrar ' + esc(valorTxt(p)) + ' de ' + esc(p.pais) + ' ' + esc(p.anio) + '?</p>',
           [["No", "", function(){ ficha(id); }], ["Sí, borrar", "fuerte", function(){
@@ -513,6 +527,8 @@ function tablaImp(filas, conSitio, alto){
     (conSitio ? '<th ' + th + '>HOJA</th><th ' + th + '>POSICIÓN</th>' : '<th ' + th + '>POSICIÓN</th>') + '</tr></thead><tbody>' +
     filas.map(function(p){
       var sitio = p.repe ? "Repetidas" : p.caja ? "Caja" : "";
+      if (p.tengo === false) return '<tr style="page-break-inside:avoid;color:#777"><td ' + td + '>' + esc(p.pais || "") + '</td><td ' + td + '>FALTA · ' + esc(monedaTxt(p)) + '</td><td ' + tdc + '>' + esc(p.anio || "") + '</td>' +
+        (conSitio ? '<td ' + tdc + '>' + esc(p.hoja || "") + '</td><td ' + tdc + '>' + esc(p.pos || "") + '</td>' : '<td ' + tdc + '>' + esc(p.pos || "") + '</td>') + '</tr>';
       return '<tr style="page-break-inside:avoid"><td ' + td + '>' + esc(p.pais || "") + '</td><td ' + td + '>' + esc(monedaTxt(p)) + (cuantas(p) > 1 ? ' ×' + cuantas(p) : '') + '</td><td ' + tdc + '>' + esc(p.anio || "") + '</td>' +
         (conSitio ? (sitio ? '<td colspan="2" ' + tdc + '>' + sitio + '</td>' : '<td ' + tdc + '>' + esc(p.hoja || "") + '</td><td ' + tdc + '>' + esc(p.pos || "") + '</td>')
                   : '<td ' + tdc + '>' + esc(p.pos || "") + '</td>') + '</tr>';
@@ -523,7 +539,7 @@ function imprimirHTML(modo, album){
   var tit = function(t){ return '<div style="font:700 14pt Arial,sans-serif;margin:0 0 4mm">' + esc(t) + '</div>'; };
   var pag = function(html, primera){ return '<div style="' + (primera ? '' : 'page-break-before:always;break-before:page;') + '">' + html + '</div>'; };
   if (modo === "hojas") {
-    var del = todas.filter(function(p){ return !p.caja && !p.repe && (p.album || "Sin álbum") === album; });
+    var del = libro.piezas.filter(function(p){ return (p.tengo !== false || p.pos) && !p.caja && !p.repe && (p.album || "Sin álbum") === album; });
     var hs = {}; del.forEach(function(p){ (hs[p.hoja || "¿?"] = hs[p.hoja || "¿?"] || []).push(p); });
     return Object.keys(hs).sort(function(x, y){ return (+x || 9999) - (+y || 9999); }).map(function(h, i){
       var l = hs[h].sort(function(x, y){ return (+x.pos || 9999) - (+y.pos || 9999); });
