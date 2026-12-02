@@ -2161,6 +2161,17 @@ function fichaGasto(id){
   const ingAnio=meses.filter(m=>m.mes.startsWith(y)).reduce((a,m)=>a+m.total+(m.otros||0),0);
   let h='';
   if(gastoSinNombre(g)) h+='<div style="background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:13.5px;margin-bottom:6px">⚠️ Este gasto no dice qué es. Escríbelo abajo en «Qué es» y pulsa Guardar.</div>';
+  const form='<div style="background:var(--surface2);border-radius:10px;padding:12px;margin-bottom:6px"><div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px">Cambiar este gasto</div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<label style="grid-column:1/-1;font-size:12px;color:var(--muted)">Qué es<input type="text" id="fg-desc" value="'+e(g.desc)+'"></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Tipo<select id="fg-tipo" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:14px;background:var(--surface);color:var(--text)">'+
+      Object.keys(TIPOS_GASTO).map(k=>'<option value="'+k+'"'+(k===tipoDe(g)?' selected':'')+'>'+TIPOS_GASTO[k].icono+' '+TIPOS_GASTO[k].nombre+'</option>').join('')+'</select></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Día<input type="date" id="fg-fecha" value="'+e(g.fecha)+'"></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Importe (€)<input type="number" step="0.01" id="fg-imp" value="'+g.imp+'"></label>'+
+    '<label style="grid-column:1/-1;font-size:12px;color:var(--muted)">Notas (proveedor, factura, para qué fue…)<input type="text" id="fg-notas" value="'+e(g.notas||'')+'"></label>'+
+    '</div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha()">Cerrar</button>'+
+    '<button class="btn btn-primary" style="flex:2" onclick="guardarFichaGasto('+g.id+')">Guardar</button></div></div>';
+  h+=form;
   h+=bloqueF('El gasto',
     filaF('Importe','<b class="text-danger">'+fmt(g.imp)+' €</b>')+
     filaF('Día',fmtFecha(g.fecha)+' <span class="text-muted">('+diaSemana(g.fecha)+')</span>')+
@@ -2175,17 +2186,10 @@ function fichaGasto(id){
     filaF('Ingresos de '+y,fmt(ingAnio)+' €','text-success'));
   if(mismoTipo.length) h+=bloqueF('Más gastos del mismo tipo ('+mismoTipo.length+')',
     mismoTipo.slice(0,8).map(x=>'<tr style="cursor:pointer" onclick="fichaGasto('+x.id+')"><td style="padding:5px 0" class="text-muted">'+fmtFecha(x.fecha)+'</td><td style="padding:5px 8px">'+e(x.desc)+'</td><td style="padding:5px 0;text-align:right" class="text-danger">'+fmt(x.imp)+' €</td></tr>').join(''));
-  h+='<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px">Cambiar</div>'+
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
-    '<label style="grid-column:1/-1;font-size:12px;color:var(--muted)">Qué es<input type="text" id="fg-desc" value="'+e(g.desc)+'"></label>'+
-    '<label style="font-size:12px;color:var(--muted)">Tipo<select id="fg-tipo" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:14px;background:var(--surface);color:var(--text)">'+
-      Object.keys(TIPOS_GASTO).map(k=>'<option value="'+k+'"'+(k===tipoDe(g)?' selected':'')+'>'+TIPOS_GASTO[k].icono+' '+TIPOS_GASTO[k].nombre+'</option>').join('')+'</select></label>'+
-    '<label style="font-size:12px;color:var(--muted)">Día<input type="date" id="fg-fecha" value="'+e(g.fecha)+'"></label>'+
-    '<label style="font-size:12px;color:var(--muted)">Importe (€)<input type="number" step="0.01" id="fg-imp" value="'+g.imp+'"></label>'+
-    '<label style="grid-column:1/-1;font-size:12px;color:var(--muted)">Notas (proveedor, factura, para qué fue…)<input type="text" id="fg-notas" value="'+e(g.notas||'')+'"></label>'+
-    '</div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha()">Cerrar</button>'+
-    '<button class="btn btn-primary" style="flex:2" onclick="guardarFichaGasto('+g.id+')">Guardar</button></div>';
   abrirFicha('Gasto del '+fmtFecha(g.fecha), h);
+  /* Directo a escribir: el cursor en «Qué es» con el texto viejo seleccionado */
+  const inp=document.getElementById('fg-desc');
+  if(inp) setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} },60);
 }
 function guardarFichaGasto(id){
   const g=gastos.find(x=>x.id===id); if(!g) return;
