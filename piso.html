@@ -73,7 +73,71 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 @media(max-width:640px){header .logo{font-size:16px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="comun.css?v=202612021122">
+<link rel="stylesheet" href="comun.css?v=202612021125">
+
+<style>
+/* ── Acabado: que se lea bien en el ordenador y en el móvil ───────── */
+[data-app="piso"] body{font-size:15px;-webkit-font-smoothing:antialiased}
+[data-app="piso"] header{box-shadow:0 1px 0 rgba(15,22,24,.04)}
+[data-app="piso"] nav{scrollbar-width:none}
+[data-app="piso"] nav::-webkit-scrollbar{display:none}
+[data-app="piso"] nav button{font-size:13.5px}
+[data-app="piso"] .card{box-shadow:0 1px 2px rgba(15,22,24,.04)}
+[data-app="piso"] .metric{padding:1.1rem 1.25rem;box-shadow:0 1px 2px rgba(15,22,24,.04)}
+[data-app="piso"] .metric-sub{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.35}
+[data-app="piso"] .metric-value,[data-app="piso"] .tr,[data-app="piso"] td{font-variant-numeric:tabular-nums}
+[data-app="piso"] th,[data-app="piso"] td{padding-left:10px;padding-right:10px}
+[data-app="piso"] th:first-child,[data-app="piso"] td:first-child{padding-left:0}
+[data-app="piso"] th:last-child,[data-app="piso"] td:last-child{padding-right:0}
+[data-app="piso"] td.tr{white-space:nowrap}
+[data-app="piso"] .yr-row td:first-child{padding-left:10px}
+[data-app="piso"] .fila-ficha:hover td{background:var(--accent-bg)}
+[data-app="piso"] .two-col>*,[data-app="piso"] .four-col>*{min-width:0}
+[data-app="piso"] .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* recibos */
+.rec-tabla td{padding:12px 16px!important;border-bottom:1px solid var(--border)}
+.rec-tabla tr:last-child td{border-bottom:none}
+.rec-mes{cursor:pointer}
+.rec-mes-t{display:block;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+.rec-inq{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.rec-btns{display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap}
+.rec-btns .btn{padding:6px 11px;font-size:12.5px;white-space:nowrap}
+.btn-wa{background:#25D366!important;color:#0b3d24!important}
+@media(max-width:1100px){.btn-ic span{display:none}}
+/* ── Móvil ─────────────────────────────────────────────────────────── */
+@media(max-width:700px){
+  [data-app="piso"] header{flex-wrap:wrap;height:auto;padding:8px 14px 0;gap:6px 10px}
+  [data-app="piso"] header .logo{font-size:18px}
+  [data-app="piso"] #sync-estado{margin-left:auto}
+  [data-app="piso"] nav{order:3;width:100%;margin:0 -14px;padding:0 6px;border-top:1px solid var(--border)}
+  [data-app="piso"] nav button{height:44px;padding:0 12px;font-size:14px}
+  [data-app="piso"] main{padding:1rem .8rem}
+  [data-app="piso"] .card{padding:1rem}
+  [data-app="piso"] .four-col{grid-template-columns:1fr 1fr;gap:10px}
+  [data-app="piso"] .metric{padding:.8rem .9rem}
+  [data-app="piso"] .metric-value{font-size:19px}
+  [data-app="piso"] .metric-label{font-size:10px}
+  [data-app="piso"] table{font-size:13px}
+  [data-app="piso"] th,[data-app="piso"] td{padding-left:6px;padding-right:6px}
+  [data-app="piso"] .col-opt{display:none}
+  /* los formularios en una columna, que no se salgan */
+  [data-app="piso"] main [style*="grid-template-columns"]:not(.supply-grid){grid-template-columns:1fr!important}
+  [data-app="piso"] .supply-grid{grid-template-columns:1fr 1fr!important}
+  [data-app="piso"] input,[data-app="piso"] select{font-size:16px!important;max-width:100%}
+  /* cada recibo, una tarjeta */
+  .rec-tabla thead{display:none}
+  .rec-tabla,.rec-tabla tbody{display:block}
+  .rec-tabla tr.rec-row{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--border)}
+  .rec-tabla tr.rec-row:last-child{border-bottom:none}
+  .rec-tabla td{display:block;padding:0!important;border:none!important;text-align:left!important;white-space:normal}
+  .rec-tabla td.rec-mes{grid-column:1/-1;margin-bottom:4px}
+  .rec-tabla td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .rec-tabla td.rec-saldo{grid-column:1/-1}
+  .rec-tabla td.rec-acc{grid-column:1/-1;margin-top:6px}
+  .rec-btns{justify-content:flex-start;flex-wrap:wrap}
+  .rec-btns .btn-wa{flex:1;justify-content:center}
+}
+</style>
 </head>
 <body>
 
@@ -85,7 +149,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 <header>
   <div class="logo">🏠 Piso <span>Soldeu</span></div>
   <nav>
-    <button class="active" onclick="show('dashboard')">Dashboard</button>
+    <button class="active" onclick="show('dashboard')">Resumen</button>
     <button onclick="show('recibo')">Nuevo recibo</button>
     <button onclick="show('recibos')">Mis recibos</button>
     <button onclick="show('gastos')">Gastos</button>
@@ -488,7 +552,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 </div>
 
 
-<script src="sync.js?v=202612021122"></script>
+<script src="sync.js?v=202612021125"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -505,7 +569,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202612021122' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202612021125' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -553,7 +617,7 @@ if (!window.Sync) (function(){
 
   Sync.iniciar('piso').then(function(){
     var s = document.createElement('script');
-    s.src = 'piso.js?v=202612021122' + Date.now();
+    s.src = 'piso.js?v=202612021125' + Date.now();
     s.onload = function(){
       Sync.mostrarEstadoEn(document.getElementById('sync-estado'));
       capa.remove();

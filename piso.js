@@ -81,11 +81,18 @@ function renderDash(){
   const totGas  = gastos.reduce((s,g)=>s+g.imp,0);
   const ben     = totAlq+totOtros-totGas;
 
+  const mOrd=[...meses].sort((a,b)=>a.mes.localeCompare(b.mes));
+  const sinAclarar=gastos.filter(gastoSinNombre).length;
+  const inqHoy=inqDelDia(new Date().toISOString().slice(0,10));
   document.getElementById('metrics').innerHTML=`
-    <div class="metric"><div class="metric-label">Total alquileres cobrados</div><div class="metric-value text-success">${fmt(totAlq)} €</div></div>
-    <div class="metric"><div class="metric-label">Otros ingresos</div><div class="metric-value text-info">${fmt(totOtros)} €</div></div>
-    <div class="metric"><div class="metric-label">Total gastos operativos</div><div class="metric-value text-danger">${fmt(totGas)} €</div></div>
-    <div class="metric"><div class="metric-label">Beneficio neto operativo</div><div class="metric-value ${ben>=0?'text-success':'text-danger'}">${fmt(ben)} €</div></div>`;
+    <div class="metric"><div class="metric-label">Alquileres cobrados</div><div class="metric-value text-success">${fmt(totAlq)} €</div>
+      <div class="metric-sub">${mOrd.length} recibos${mOrd.length?' · desde '+fmtMes(mOrd[0].mes).toLowerCase():''}</div></div>
+    <div class="metric"><div class="metric-label">Otros ingresos</div><div class="metric-value text-info">${fmt(totOtros)} €</div>
+      <div class="metric-sub">${meses.filter(m=>(m.otros||0)>0).length} apuntes</div></div>
+    <div class="metric"><div class="metric-label">Gastos</div><div class="metric-value text-danger">${fmt(totGas)} €</div>
+      <div class="metric-sub">${gastos.length} gastos${sinAclarar?' · <span style="color:var(--warn)">⚠️ '+sinAclarar+' sin aclarar</span>':''}</div></div>
+    <div class="metric"><div class="metric-label">Beneficio</div><div class="metric-value ${ben>=0?'text-success':'text-danger'}">${fmt(ben)} €</div>
+      <div class="metric-sub">${inqHoy?'Ahora: '+inqHoy.nombre+' · '+fmt(inqHoy.alq)+' €/mes':'Piso vacío ahora'}</div></div>`;
 
   const years=[...new Set(meses.map(m=>m.mes.slice(0,4)))].sort();
   const anualRows=years.map(y=>{
@@ -98,25 +105,26 @@ function renderDash(){
     return `<tr class="yr-row">
       <td>${y}</td>
       <td class="tr">${fmt(yAlq)} €</td>
-      <td class="tr ${yOtr>0?'text-info':'text-muted'}">${fmt(yOtr)} €</td>
+      <td class="tr col-opt ${yOtr>0?'text-info':'text-muted'}">${fmt(yOtr)} €</td>
       <td class="tr text-danger">${fmt(yGas)} €</td>
       <td class="tr ${yBen>=0?'text-success':'text-danger'}">${fmt(yBen)} €</td>
     </tr>`;
   }).join('');
   document.getElementById('tabla-anual').innerHTML=`
-    <table><thead><tr><th>Año</th><th class="tr">Alquiler</th><th class="tr">Otros ing.</th><th class="tr">Gastos</th><th class="tr">Beneficio</th></tr></thead>
+    <table><thead><tr><th>Año</th><th class="tr">Alquiler</th><th class="tr col-opt">Otros ing.</th><th class="tr">Gastos</th><th class="tr">Beneficio</th></tr></thead>
     <tbody>${anualRows}</tbody></table>`;
 
   const sorted=[...meses].sort((a,b)=>b.mes.localeCompare(a.mes));
   document.getElementById('tabla-meses').innerHTML=sorted.length===0?'<div class="empty">Sin registros aún.</div>':
-    `<table><thead><tr><th>Mes</th><th class="tr">Alquiler</th><th class="tr">Suministros</th><th class="tr">Otros</th><th class="tr">Total recibo</th><th></th></tr></thead>
+    `<table><thead><tr><th>Mes</th><th class="col-opt">Inquilino</th><th class="tr">Alquiler</th><th class="tr col-opt">Consumos</th><th class="tr col-opt">Otros</th><th class="tr">Total</th><th></th></tr></thead>
     <tbody>${sorted.map(m=>{
       const sum=m.cal_cob+m.agua_cob+m.elec_cob;
       return `<tr class="fila-ficha" onclick="if(!event.target.closest('button'))fichaMes('${m.mes}')" title="Ver todo de este mes">
-        <td class="fw500">${fmtMes(m.mes)}</td>
+        <td class="fw500" style="white-space:nowrap">${fmtMes(m.mes)}</td>
+        <td class="col-opt text-muted">${inqDelMes(m.mes)}</td>
         <td class="tr">${fmt(m.alq)} €</td>
-        <td class="tr text-muted">${fmt(sum)} €</td>
-        <td class="tr ${(m.otros||0)>0?'text-info':'text-muted'}">${fmt(m.otros||0)} €</td>
+        <td class="tr text-muted col-opt">${fmt(sum)} €</td>
+        <td class="tr col-opt ${(m.otros||0)>0?'text-info':'text-muted'}" title="${m.otros_desc||''}">${fmt(m.otros||0)} €</td>
         <td class="tr fw500">${fmt(m.total)} €</td>
         <td style="text-align:right"><button class="btn-ghost" onclick="delMes('${m.mes}')">×</button></td>
       </tr>`;
@@ -124,10 +132,10 @@ function renderDash(){
 
   const gs=[...gastos].sort((a,b)=>b.fecha.localeCompare(a.fecha));
   document.getElementById('tabla-gastos-dash').innerHTML=gs.length===0?'<div class="empty">Sin gastos.</div>':
-    `<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th class="tr">Importe</th></tr></thead>
+    `<table><thead><tr><th>Fecha</th><th class="col-opt">Tipo</th><th>Qué es</th><th class="tr">Importe</th></tr></thead>
     <tbody>${gs.map(g=>`<tr class="fila-ficha" onclick="fichaGasto(${g.id})" title="Ver todo de este gasto">
-      <td class="text-muted" style="white-space:nowrap">${g.fecha}</td>
-      <td style="white-space:nowrap">${etiquetaTipo(g)}</td>
+      <td class="text-muted" style="white-space:nowrap">${fmtFecha(g.fecha)}</td>
+      <td class="col-opt" style="white-space:nowrap">${etiquetaTipo(g)}</td>
       <td>${descGasto(g)}</td>
       <td class="tr text-danger">${fmt(g.imp)} €</td>
     </tr>`).join('')}</tbody></table>
@@ -801,14 +809,14 @@ function renderRecibos(){
         <div style="font-size:13px;color:var(--muted)">Total cobrado: <strong style="color:var(--accent)">${fmt(totAño)} €</strong></div>
       </div>
       <div class="card" style="padding:0;overflow:hidden">
-        <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <table class="rec-tabla" style="width:100%;border-collapse:collapse;font-size:13px">
           <thead><tr style="background:var(--surface2)">
             <th style="padding:10px 16px;text-align:left;font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em">Mes</th>
             <th style="padding:10px 16px;text-align:right;font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em">Alquiler</th>
             <th style="padding:10px 16px;text-align:right;font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em">Cuota</th>
             <th style="padding:10px 16px;text-align:right;font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em">Total</th>
-            <th style="padding:10px 16px;text-align:right;font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em">Saldo</th>
-            <th style="padding:10px 16px;width:130px"></th>
+            <th style="padding:10px 16px;text-align:right;font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em">Fondo consumos</th>
+            <th style="padding:10px 16px"></th>
           </tr></thead>
           <tbody>`;
     ms.forEach(m=>{
@@ -829,18 +837,18 @@ function renderRecibos(){
       const avisoDescuadre=descuadre
         ? `<div style="font-size:11px;color:var(--warn);margin-top:2px" title="El saldo de partida guardado era ${fmt(saldoEmitido)} € y hoy saldría ${fmt(saldoHoy)} €, porque se han tocado meses anteriores">⚠︎ recalculado hoy: ${fmt(saldoHoy + cuota - totalConsumo)} €</div>`
         : '';
-      html+=`<tr style="border-top:1px solid var(--border)">
-        <td style="padding:11px 16px;font-weight:500;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="fichaMes('${m.mes}')" title="Ver todo de este mes">${fmtMes(m.mes)}</td>
-        <td style="padding:11px 16px;text-align:right">${fmt(m.alq)} €</td>
-        <td style="padding:11px 16px;text-align:right">${fmt(cuota)} €</td>
-        <td style="padding:11px 16px;text-align:right;font-weight:500">${fmt(m.alq+cuota)} €</td>
-        <td style="padding:11px 16px;text-align:right">${saldoHtml}${avisoDescuadre}</td>
-        <td style="padding:11px 16px;text-align:right">
-          <div style="display:flex;gap:6px;justify-content:flex-end">
-            <button class="btn btn-primary" style="padding:5px 12px;font-size:12px;background:#25D366;color:#0b3d24" onclick="whatsappRecibo('${m.mes}')" title="Enviar la factura por WhatsApp">📱 WhatsApp</button>
-            <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px" onclick="verRecibo('${m.mes}')">👁 Ver</button>
-            <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px" onclick="facturaPropietario('${m.mes}')" title="Factura detallada solo para mí">🔒 Mi copia</button>
-            <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;color:var(--info)" onclick="editarRecibo('${m.mes}')">✏️ Editar</button>
+      html+=`<tr class="rec-row">
+        <td class="rec-mes" onclick="fichaMes('${m.mes}')" title="Ver todo de este mes"><span class="rec-mes-t">${fmtMes(m.mes)}</span><span class="rec-inq">${inqDelMes(m.mes)}</span></td>
+        <td class="tr" data-l="Alquiler">${fmt(m.alq)} €</td>
+        <td class="tr" data-l="Cuota">${fmt(cuota)} €</td>
+        <td class="tr fw500" data-l="Total">${fmt(m.alq+cuota)} €</td>
+        <td class="tr rec-saldo" data-l="Fondo">${saldoHtml}${avisoDescuadre}</td>
+        <td class="rec-acc">
+          <div class="rec-btns">
+            <button class="btn btn-primary btn-wa" onclick="whatsappRecibo('${m.mes}')" title="Enviar la factura por WhatsApp">📱 WhatsApp</button>
+            <button class="btn btn-secondary btn-ic" onclick="verRecibo('${m.mes}')" title="Ver el recibo">👁<span> Ver</span></button>
+            <button class="btn btn-secondary btn-ic" onclick="facturaPropietario('${m.mes}')" title="Factura detallada solo para mí">🔒<span> Mi copia</span></button>
+            <button class="btn btn-secondary btn-ic" style="color:var(--info)" onclick="editarRecibo('${m.mes}')" title="Editar">✏️<span> Editar</span></button>
             <button class="btn btn-ghost" style="font-size:13px;padding:5px 8px;border:1px solid var(--border);color:var(--danger)" onclick="this.dataset.c=this.dataset.c||0;this.dataset.c++;if(this.dataset.c==1){this.textContent='¿Seguro?';setTimeout(()=>{this.textContent='🗑';this.dataset.c=0;},3000);}else{borrarRecibo('${m.mes}');}">🗑</button>
           </div>
         </td>
@@ -1035,10 +1043,10 @@ function renderGastos(){
   renderSaldoMensual();
 
   document.getElementById('lista-gastos').innerHTML=sorted.length===0?'<div class="empty">Sin gastos de este tipo.</div>':
-    `<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th class="tr">Importe</th><th></th></tr></thead>
+    `<table><thead><tr><th>Fecha</th><th class="col-opt">Tipo</th><th>Qué es</th><th class="tr">Importe</th><th></th></tr></thead>
     <tbody>${sorted.map(g=>`<tr class="fila-ficha" onclick="if(!event.target.closest('button'))fichaGasto(${g.id})" title="Ver todo de este gasto">
-      <td class="text-muted" style="white-space:nowrap">${g.fecha}</td>
-      <td style="white-space:nowrap">${etiquetaTipo(g)}</td>
+      <td class="text-muted" style="white-space:nowrap">${fmtFecha(g.fecha)}</td>
+      <td class="col-opt" style="white-space:nowrap">${etiquetaTipo(g)}</td>
       <td>${descGasto(g)}</td>
       <td class="tr text-danger" style="white-space:nowrap">${fmt(g.imp)} €</td>
       <td style="text-align:right"><button class="btn-ghost" onclick="delGasto(${g.id})">×</button></td>
@@ -2087,7 +2095,12 @@ function getDatosFactura(){
 // ── UTILS ─────────────────────────────────────────────────────────────────────
 function n(id){return parseFloat(document.getElementById(id).value)||0}
 function set(id,v){document.getElementById(id).value=v}
-function fmt(x){return(Math.round((x||0)*100)/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmt(x){
+  /* es-ES no pone el punto en los números de 4 cifras (9850,00): aquí sí,
+     para que todos los importes se lean igual. */
+  const v=Math.round((x||0)*100)/100, neg=v<0, a=Math.abs(v).toFixed(2).split('.');
+  return (neg?'-':'')+a[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+a[1];
+}
 /* Con punto de miles también en los de cuatro cifras: 1.050,00 y no 1050,00. */
 function fmtMil(x){ return fmt(x).replace(/^(-?\d+)(\d{3}),/, function(_,a,b){ return a.replace(/\B(?=(\d{3})+$)/g,'.')+'.'+b+','; }); }
 function fmtMes(s){if(!s)return'';const[y,m]=s.split('-');return['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][+m-1]+' '+y}
