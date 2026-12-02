@@ -2119,7 +2119,24 @@ activarCompartir();
 // ── FICHA: al tocar un gasto o un mes, todo lo que tiene ──────────────────────
 /* Los gastos que se cargaron con nombre provisional no dicen qué son: se
    marcan para que se vea que falta escribirlo. */
-function gastoSinNombre(g){ return /ítem|item \d|total año|^gasto \d{4}/i.test(g.desc||'') || !(g.desc||'').trim(); }
+function gastoSinNombre(g){ const d=(g.desc||'').trim(); return !d || /ítem|item \d|total año/i.test(d) || /^gasto \d{4}$/i.test(d); }
+/* Los gastos cargados al principio llevaban delante «Gasto 2025 — …»: si
+   lo de detrás ya dice qué es, se queda solo eso y se le pone su tipo. */
+(function limpiarNombresViejos(){
+  let cambia=false;
+  gastos.forEach(g=>{
+    const m=/^Gasto \d{4}\s*[—–-]\s*(.+)$/i.exec(g.desc||'');
+    if(!m || /ítem|item \d/i.test(m[1])) return;
+    g.desc=m[1].charAt(0).toUpperCase()+m[1].slice(1);
+    if(!g.tipo || g.tipo==='otros'){
+      if(/reforma|obra|repara/i.test(g.desc)) g.tipo='reparacion';
+      else if(/impuesto|tasa/i.test(g.desc)) g.tipo='impuestos';
+      else if(/gesti|administra/i.test(g.desc)) g.tipo='gestion';
+    }
+    cambia=true;
+  });
+  if(cambia) LS.set('piso_gastos',gastos);
+})();
 function descGasto(g){
   const e=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   return e(g.desc)+(gastoSinNombre(g)?' <span style="color:var(--warn);font-size:11.5px;white-space:nowrap">⚠️ falta decir qué es</span>':'')+
