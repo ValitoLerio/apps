@@ -73,7 +73,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 @media(max-width:640px){header .logo{font-size:16px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="comun.css?v=202612021121">
+<link rel="stylesheet" href="comun.css?v=202612021122">
 </head>
 <body>
 
@@ -233,6 +233,20 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
           </table>
           <div style="font-size:11px;color:var(--muted);margin-top:6px" id="saldo-origen"></div>
           <input type="hidden" id="saldo-ant">
+        </div>
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:14px">
+          <div style="font-weight:500;margin-bottom:2px">Más cosas de este mes <span class="text-muted" style="font-weight:400;font-size:12px">(si no hay, déjalo vacío)</span></div>
+          <div class="text-muted" style="font-size:12px;margin-bottom:10px">No cambian lo que paga el inquilino: se apuntan solas al guardar el recibo.</div>
+          <div style="font-size:13px;font-weight:500;color:var(--danger);margin-bottom:4px">🏢 Derrama o recibo de la comunidad → va a Gastos</div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:12px">
+            <div class="form-group" style="margin:0"><label>Qué es</label><input type="text" id="r-der-desc" placeholder="Ej.: derrama ascensor, comunidad 2º trimestre"></div>
+            <div class="form-group" style="margin:0"><label>Importe (€)</label><input type="number" id="r-der-imp" step="0.01" min="0" placeholder="0,00"></div>
+          </div>
+          <div style="font-size:13px;font-weight:500;color:var(--info);margin-bottom:4px">💶 Otro ingreso → va a Otros ingresos del mes</div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px">
+            <div class="form-group" style="margin:0"><label>Qué es</label><input type="text" id="r-otr-desc" placeholder="Ej.: devolución de la comunidad, seguro"></div>
+            <div class="form-group" style="margin:0"><label>Importe (€)</label><input type="number" id="r-otr-imp" step="0.01" min="0" placeholder="0,00"></div>
+          </div>
         </div>
         <div class="total-row" style="margin-bottom:14px">
           <span class="fw500">Total a cobrar al inquilino</span>
@@ -474,7 +488,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 </div>
 
 
-<script src="sync.js?v=202612021121"></script>
+<script src="sync.js?v=202612021122"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -491,7 +505,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202612021121' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202612021122' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -539,7 +553,7 @@ if (!window.Sync) (function(){
 
   Sync.iniciar('piso').then(function(){
     var s = document.createElement('script');
-    s.src = 'piso.js?v=202612021121' + Date.now();
+    s.src = 'piso.js?v=202612021122' + Date.now();
     s.onload = function(){
       Sync.mostrarEstadoEn(document.getElementById('sync-estado'));
       capa.remove();

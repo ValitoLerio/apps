@@ -303,6 +303,7 @@ function initRecibo(){
   document.getElementById('elec-directo').value=cfg.elecPreu||'';
   document.getElementById('r-abono').value='';
   set('elec-cob','');
+  ['r-der-desc','r-der-imp','r-otr-desc','r-otr-imp'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
 
   // Saldo acumulado automático (salvo que haya uno manual activo)
   const saldoEl=document.getElementById('saldo-ant');
@@ -538,6 +539,13 @@ function guardarRecibo(){
     agua_ant:agua.ant,agua_act:agua.act,agua_preu:agua.preu,agua_cons:agua.cons,agua_con:agua.con,agua_cob:agua.cob,agua_pct:agua.pct,
     elec_directo:elecDir,elec_con:elecDir,elec_cob:elecCob,elec_pct:elecPct,
     abono,total};
+  /* Lo de este mes que no es del inquilino: la derrama va a Gastos y el
+     otro ingreso al mes, con su concepto, para que se sepa qué es. */
+  const derImp=Math.max(0,n('r-der-imp')), derDesc=(document.getElementById('r-der-desc').value||'').trim();
+  const otrImp=Math.max(0,n('r-otr-imp')), otrDesc=(document.getElementById('r-otr-desc').value||'').trim();
+  if(derImp>0 && !derDesc) return alert('Escribe qué es la derrama o el recibo de la comunidad.');
+  if(otrImp>0 && !otrDesc) return alert('Escribe qué es el otro ingreso.');
+  rec.otros=otrImp; if(otrImp>0) rec.otros_desc=otrDesc;
 
   const idx=meses.findIndex(m=>m.mes===mes);
   if(idx>=0){
@@ -547,6 +555,13 @@ function guardarRecibo(){
     meses.push(rec);
   }
   LS.set('piso_meses',meses);
+  const gi=gastos.findIndex(g=>g.recibo===mes && g.origen==='derrama');
+  if(derImp>0){
+    const g={id:gi>=0?gastos[gi].id:Date.now(), fecha:gi>=0?gastos[gi].fecha:mes+'-01', desc:derDesc, imp:derImp, tipo:'comunidad',
+             notas:'Apuntado con el recibo de '+fmtMes(mes), recibo:mes, origen:'derrama'};
+    if(gi>=0) gastos[gi]=g; else gastos.push(g);
+  } else if(gi>=0) gastos.splice(gi,1);
+  LS.set('piso_gastos',gastos);
   flash('flash-recibo');
 }
 function copiarTexto(texto, btnEl){
@@ -711,6 +726,9 @@ function editarRecibo(mes){
   // Electricidad
   document.getElementById('elec-directo').value=m.elec_directo||'';
   document.getElementById('r-abono').value=m.abono||'';
+  { const g=gastos.find(x=>x.recibo===mes && x.origen==='derrama');
+    document.getElementById('r-der-desc').value=g?g.desc:''; document.getElementById('r-der-imp').value=g?g.imp:'';
+    document.getElementById('r-otr-desc').value=m.otros_desc||''; document.getElementById('r-otr-imp').value=m.otros||''; }
 
   // Saldo anterior guardado del recibo — marcar como manual
   const saldoAnt=m.saldo_ant!=null?m.saldo_ant:calcularSaldoAcumulado(mes);
@@ -2171,7 +2189,7 @@ function fichaMes(mes){
     filaF('Inquilino',inq)+
     filaF('Alquiler',fmt(m.alq)+' €')+
     (cuota?filaF('Cuota de consumos',fmt(cuota)+' €'):'')+
-    ((m.otros||0)?filaF('Otros ingresos',fmt(m.otros)+' €','text-info'):'')+
+    ((m.otros||0)?filaF('Otro ingreso'+(m.otros_desc?': '+m.otros_desc.replace(/[&<>"]/g,''):''),fmt(m.otros)+' €','text-info'):'')+
     filaF('<b>Total cobrado</b>','<b class="text-success">'+fmt(m.total+(m.otros||0))+' €</b>'));
   const hayCal=m.cal_act||m.cal_ant, hayAg=m.agua_act||m.agua_ant, hayEl=m.elec_directo||m.elec_con;
   if(hayCal||hayAg||hayEl){
