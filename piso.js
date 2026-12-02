@@ -61,10 +61,14 @@ if(!LS.get('piso_inq')) LS.set('piso_inq', inquilinos);
 
 
 // ── NAV ───────────────────────────────────────────────────────────────────────
-const TABS = ['dashboard','recibo','recibos','gastos','inquilinos','inversion','config'];
+const TABS = ['dashboard','recibo','recibos','gastos','inquilinos','inversion','config','casa'];
 function show(tab){
   TABS.forEach(t=>document.getElementById('tab-'+t).style.display=t===tab?'':'none');
-  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',TABS[i]===tab));
+  document.querySelectorAll('nav button').forEach((b,i)=>{ b.classList.toggle('active',TABS[i]===tab);
+    if(TABS[i]===tab && b.scrollIntoView) try{ b.scrollIntoView({inline:'center',block:'nearest'}); }catch(e){} });
+  /* Arriba pone de qué casa se trata: el piso de alquiler o la de Andorra */
+  const logo=document.querySelector('header .logo');
+  if(logo) logo.innerHTML = tab==='casa' ? '🏡 Casa <span>Andorra</span>' : '🏠 Piso <span>Soldeu</span>';
   if(tab==='dashboard')  renderDash();
   if(tab==='recibo')     initRecibo();
   if(tab==='recibos')    renderRecibos();
@@ -72,6 +76,7 @@ function show(tab){
   if(tab==='inquilinos') renderInquilinos();
   if(tab==='inversion')  renderInversion();
   if(tab==='config')     loadCfg();
+  if(tab==='casa')       renderCasa();
 }
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────────
@@ -2231,4 +2236,210 @@ function fichaMes(mes){
     '<button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha();verRecibo(\''+mes+'\')">👁 Ver recibo</button>'+
     '<button class="btn btn-secondary" style="flex:1;color:var(--info)" onclick="cerrarFicha();editarRecibo(\''+mes+'\')">✏️ Editar</button></div>';
   abrirFicha(fmtMes(mes), h);
+}
+
+
+// ── MI CASA: el piso donde vivo ───────────────────────────────────────────────
+/* Va aparte del piso de alquiler: aquí no hay inquilinos ni recibos, solo
+   lo que cuesta la casa, cada gasto con qué es, y los seguros. */
+const TIPOS_CASA = {
+  hipoteca:   {n:'Hipoteca o alquiler',          i:'🏦', c:'Hipoteca'},
+  comunidad:  {n:'Comunidad',                    i:'🏢', c:'Comunidad'},
+  seguro:     {n:'Seguros',                      i:'🛡️', c:'Seguros'},
+  luz:        {n:'Luz',                          i:'💡', c:'Luz'},
+  agua:       {n:'Agua',                         i:'💧', c:'Agua'},
+  calefaccion:{n:'Calefacción / gasoil / gas',   i:'🔥', c:'Calefacción'},
+  internet:   {n:'Internet, teléfono y TV',      i:'📶', c:'Internet'},
+  impuestos:  {n:'Impuestos y tasas (comú, IBI, basuras)', i:'🏛️', c:'Impuestos'},
+  reparacion: {n:'Reparaciones y mantenimiento', i:'🔧', c:'Reparaciones'},
+  equipamiento:{n:'Muebles y electrodomésticos', i:'🛋️', c:'Muebles'},
+  limpieza:   {n:'Limpieza y hogar',             i:'🧽', c:'Limpieza'},
+  otros:      {n:'Otros',                        i:'📦', c:'Otros'}
+};
+const TIPOS_SEGURO = {hogar:'Hogar', vida:'Vida', salud:'Salud', coche:'Coche', decesos:'Decesos', rc:'Responsabilidad civil', otro:'Otro'};
+const PERIODOS = {una:'Una vez', mes:'Cada mes', bim:'Cada 2 meses', tri:'Cada 3 meses', sem:'Cada 6 meses', anio:'Cada año'};
+const VECES_ANIO = {una:0, mes:12, bim:6, tri:4, sem:2, anio:1};
+let casa = LS.get('piso_casa') || {nombre:'Casa de Andorra', direccion:'Andorra', notas:'', gastos:[], seguros:[]};
+casa.gastos = casa.gastos || []; casa.seguros = casa.seguros || [];
+function guardarCasa(){ LS.set('piso_casa', casa); }
+const escC = t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tipoCasa(g){ return TIPOS_CASA[g.tipo] ? g.tipo : 'otros'; }
+function hoyISO(){ return new Date().toISOString().slice(0,10); }
+function diasHasta(f){ return Math.round((new Date(f+'T12:00:00') - new Date(hoyISO()+'T12:00:00'))/864e5); }
+
+function renderCasa(){
+  document.getElementById('casa-titulo').textContent = casa.nombre || 'Casa de Andorra';
+  document.getElementById('casa-sub').textContent = casa.direccion || '';
+  const selT=document.getElementById('cg-tipo');
+  if(!selT.options.length) selT.innerHTML=Object.keys(TIPOS_CASA).map(k=>`<option value="${k}">${TIPOS_CASA[k].i} ${TIPOS_CASA[k].n}</option>`).join('');
+  const fe=document.getElementById('cg-fecha'); if(!fe.value) fe.value=hoyISO();
+
+  const y=String(new Date().getFullYear());
+  const gs=casa.gastos;
+  const delAnio=gs.filter(g=>g.fecha.startsWith(y)).reduce((a,g)=>a+g.imp,0);
+  const hace12=new Date(); hace12.setFullYear(hace12.getFullYear()-1); const d12=hace12.toISOString().slice(0,10);
+  const ult12=gs.filter(g=>g.fecha>d12).reduce((a,g)=>a+g.imp,0);
+  /* Lo fijo: el último de cada cosa que se repite, pasado a lo que sale al mes */
+  const fijos={}; gs.filter(g=>g.periodo && g.periodo!=='una').sort((a,b)=>a.fecha.localeCompare(b.fecha))
+    .forEach(g=>{ fijos[(g.tipo||'')+'|'+(g.prov||g.desc).toLowerCase()]=g; });
+  let alMes=Object.values(fijos).reduce((a,g)=>a+g.imp*VECES_ANIO[g.periodo]/12,0);
+  casa.seguros.forEach(s=>{ if(s.prima) alMes+=s.prima*(VECES_ANIO[s.periodo||'anio']||1)/12; });
+  const vencen=casa.seguros.filter(s=>s.vence).map(s=>({s,d:diasHasta(s.vence)})).filter(x=>x.d>=-30).sort((a,b)=>a.d-b.d);
+  const prox=vencen[0];
+  document.getElementById('casa-metricas').innerHTML=`
+    <div class="metric"><div class="metric-label">Gastado en ${y}</div><div class="metric-value text-danger">${fmt(delAnio)} €</div>
+      <div class="metric-sub">${gs.filter(g=>g.fecha.startsWith(y)).length} gastos</div></div>
+    <div class="metric"><div class="metric-label">Al mes (últimos 12)</div><div class="metric-value">${fmt(ult12/12)} €</div>
+      <div class="metric-sub">${fmt(ult12)} € en 12 meses</div></div>
+    <div class="metric"><div class="metric-label">Gastos fijos al mes</div><div class="metric-value text-info">${fmt(alMes)} €</div>
+      <div class="metric-sub">recibos que se repiten y seguros</div></div>
+    <div class="metric"><div class="metric-label">Próximo vencimiento</div><div class="metric-value" style="font-size:18px">${prox?escC(TIPOS_SEGURO[prox.s.tipo]||prox.s.tipo)+' · '+fmtFecha(prox.s.vence):'—'}</div>
+      <div class="metric-sub">${prox?(prox.d<0?'<span style="color:var(--danger)">venció hace '+(-prox.d)+' días</span>':prox.d<=30?'<span style="color:var(--warn)">en '+prox.d+' días</span>':'en '+prox.d+' días'):'sin seguros con fecha'}</div></div>`;
+
+  // Seguros
+  document.getElementById('casa-seguros').innerHTML = casa.seguros.length===0
+    ? '<div class="empty">Aún no hay seguros. Pulsa «+ Añadir seguro» y apunta la compañía, la póliza y cuándo vence.</div>'
+    : casa.seguros.slice().sort((a,b)=>(a.vence||'9').localeCompare(b.vence||'9')).map(s=>{
+        const d=s.vence?diasHasta(s.vence):null;
+        const aviso=d==null?'':d<0?'<span style="color:var(--danger)">venció</span>':d<=30?'<span style="color:var(--warn)">vence en '+d+' días</span>':'vence '+fmtFecha(s.vence);
+        return `<div class="fila-ficha" onclick="casaFichaSeguro(${s.id})" style="display:flex;justify-content:space-between;gap:10px;padding:10px 6px;border-bottom:1px solid var(--border);border-radius:6px">
+          <div><div class="fw500">🛡️ ${escC(TIPOS_SEGURO[s.tipo]||s.tipo)} · ${escC(s.compania||'')}</div>
+          <div class="text-muted" style="font-size:12.5px">${s.poliza?'Póliza '+escC(s.poliza)+' · ':''}${aviso}${s.cubre?'<br>'+escC(s.cubre):''}</div></div>
+          <div class="tr" style="white-space:nowrap">${s.prima?fmt(s.prima)+' €':''}<div class="text-muted" style="font-size:12px">${s.prima?PERIODOS[s.periodo||'anio'].toLowerCase():''}</div></div></div>`;
+      }).join('');
+
+  // Por tipo
+  const porTipo={}; gs.forEach(g=>{ const t=tipoCasa(g); porTipo[t]=(porTipo[t]||0)+g.imp; });
+  const tot=gs.reduce((a,g)=>a+g.imp,0), cl=Object.keys(porTipo).sort((a,b)=>porTipo[b]-porTipo[a]);
+  document.getElementById('casa-portipo').innerHTML = cl.length===0 ? '<div class="empty">Sin gastos todavía.</div>' :
+    cl.map(k=>`<div style="margin-bottom:10px;cursor:pointer" onclick="document.getElementById('casa-f-tipo').value='${k}';renderCasa()">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px"><span>${TIPOS_CASA[k].i} ${TIPOS_CASA[k].n}</span><span class="fw500 text-danger">${fmt(porTipo[k])} €</span></div>
+      <div style="background:var(--surface2);border-radius:4px;height:5px;overflow:hidden"><div style="background:var(--danger);height:100%;width:${(porTipo[k]/tot*100).toFixed(1)}%"></div></div></div>`).join('')+
+    `<div class="total-row" style="margin-top:12px"><span class="text-muted" style="font-size:12px">Total apuntado</span><span class="text-danger fw500">${fmt(tot)} €</span></div>`;
+
+  // Lista con filtros
+  const sa=document.getElementById('casa-f-anio'), st=document.getElementById('casa-f-tipo');
+  const pa=sa.value||'todos', pt=st.value||'todos';
+  const anios=[...new Set(gs.map(g=>g.fecha.slice(0,4)))].sort().reverse();
+  sa.innerHTML='<option value="todos">Todos los años</option>'+anios.map(a=>`<option>${a}</option>`).join(''); sa.value=anios.includes(pa)?pa:'todos';
+  st.innerHTML='<option value="todos">Todos los tipos</option>'+Object.keys(TIPOS_CASA).filter(k=>porTipo[k]).map(k=>`<option value="${k}">${TIPOS_CASA[k].i} ${TIPOS_CASA[k].n}</option>`).join('');
+  st.value=(pt==='todos'||porTipo[pt])?pt:'todos';
+  const l=gs.filter(g=>(sa.value==='todos'||g.fecha.startsWith(sa.value))&&(st.value==='todos'||tipoCasa(g)===st.value)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const tl=l.reduce((a,g)=>a+g.imp,0);
+  document.getElementById('casa-lista').innerHTML = l.length===0 ? '<div class="empty">No hay gastos con este filtro.</div>' :
+    `<table><thead><tr><th>Día</th><th class="col-opt">Tipo</th><th>Qué es</th><th class="col-opt">Proveedor</th><th class="col-opt">Se paga</th><th class="tr">Importe</th></tr></thead><tbody>`+
+    l.map(g=>`<tr class="fila-ficha" onclick="casaFichaGasto(${g.id})">
+      <td class="text-muted" style="white-space:nowrap">${fmtFecha(g.fecha)}</td>
+      <td class="col-opt" style="white-space:nowrap">${TIPOS_CASA[tipoCasa(g)].i} ${TIPOS_CASA[tipoCasa(g)].c}</td>
+      <td>${escC(g.desc)}${g.notas?'<div class="text-muted" style="font-size:11.5px">'+escC(g.notas)+'</div>':''}</td>
+      <td class="col-opt text-muted">${escC(g.prov||'')}</td>
+      <td class="col-opt text-muted" style="white-space:nowrap">${PERIODOS[g.periodo||'una']}</td>
+      <td class="tr text-danger">${fmt(g.imp)} €</td></tr>`).join('')+
+    `</tbody></table><div class="total-row"><span class="text-muted" style="font-size:12px">${l.length} gastos</span><span class="text-danger fw500">${fmt(tl)} €</span></div>`;
+}
+
+function casaGuardarGasto(){
+  const v=id=>document.getElementById(id).value;
+  const fecha=v('cg-fecha'), imp=parseFloat(v('cg-imp')), desc=v('cg-desc').trim();
+  if(!fecha||!desc||isNaN(imp)||imp<=0) return alert('Pon el día, qué es y el importe.');
+  casa.gastos.push({id:Date.now(), fecha, imp, desc, tipo:v('cg-tipo'), prov:v('cg-prov').trim(), periodo:v('cg-per'), notas:v('cg-notas').trim()});
+  guardarCasa();
+  ['cg-imp','cg-desc','cg-prov','cg-notas'].forEach(id=>document.getElementById(id).value='');
+  flash('flash-casa'); renderCasa();
+}
+
+function casaFichaGasto(id){
+  const g=casa.gastos.find(x=>x.id===id); if(!g) return;
+  const t=TIPOS_CASA[tipoCasa(g)], y=g.fecha.slice(0,4);
+  const mismo=casa.gastos.filter(x=>x.id!==g.id && tipoCasa(x)===tipoCasa(g)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const totTipoAnio=casa.gastos.filter(x=>tipoCasa(x)===tipoCasa(g)&&x.fecha.startsWith(y)).reduce((a,x)=>a+x.imp,0);
+  let h=bloqueF('El gasto',
+    filaF('Importe','<b class="text-danger">'+fmt(g.imp)+' €</b>')+
+    filaF('Día',fmtFecha(g.fecha)+' <span class="text-muted">('+diaSemana(g.fecha)+')</span>')+
+    filaF('Tipo',t.i+' '+t.n)+filaF('Qué es',escC(g.desc))+
+    (g.prov?filaF('Proveedor',escC(g.prov)):'')+
+    filaF('Se paga',PERIODOS[g.periodo||'una']+(VECES_ANIO[g.periodo]?' <span class="text-muted">('+fmt(g.imp*VECES_ANIO[g.periodo])+' € al año)</span>':''))+
+    (g.notas?filaF('Notas',escC(g.notas)):'')+
+    filaF(t.n+' en '+y,fmt(totTipoAnio)+' €'));
+  if(mismo.length) h+=bloqueF('Más gastos del mismo tipo ('+mismo.length+')',
+    mismo.slice(0,8).map(x=>'<tr style="cursor:pointer" onclick="casaFichaGasto('+x.id+')"><td style="padding:5px 0" class="text-muted">'+fmtFecha(x.fecha)+'</td><td style="padding:5px 8px">'+escC(x.desc)+'</td><td style="padding:5px 0;text-align:right" class="text-danger">'+fmt(x.imp)+' €</td></tr>').join(''));
+  h+=casaFormGasto(g)+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="color:var(--danger)" onclick="casaBorrar(\'gastos\','+g.id+',this)">🗑 Borrar</button>'+
+    '<button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha()">Cerrar</button>'+
+    '<button class="btn btn-primary" style="flex:2" onclick="casaGuardarFichaGasto('+g.id+')">Guardar</button></div>';
+  abrirFicha('Gasto del '+fmtFecha(g.fecha), h);
+}
+function casaFormGasto(g){
+  const L=(et,html,full)=>'<label style="font-size:12px;color:var(--muted)'+(full?';grid-column:1/-1':'')+'">'+et+html+'</label>';
+  return '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px">Cambiar</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    L('Qué es','<input type="text" id="fc-desc" value="'+escC(g.desc)+'">',1)+
+    L('Tipo','<select id="fc-tipo" class="casa-sel">'+Object.keys(TIPOS_CASA).map(k=>'<option value="'+k+'"'+(k===tipoCasa(g)?' selected':'')+'>'+TIPOS_CASA[k].i+' '+TIPOS_CASA[k].n+'</option>').join('')+'</select>')+
+    L('Se paga','<select id="fc-per" class="casa-sel">'+Object.keys(PERIODOS).map(k=>'<option value="'+k+'"'+(k===(g.periodo||'una')?' selected':'')+'>'+PERIODOS[k]+'</option>').join('')+'</select>')+
+    L('Día','<input type="date" id="fc-fecha" value="'+escC(g.fecha)+'">')+
+    L('Importe (€)','<input type="number" step="0.01" id="fc-imp" value="'+g.imp+'">')+
+    L('Proveedor','<input type="text" id="fc-prov" value="'+escC(g.prov||'')+'">',1)+
+    L('Notas','<input type="text" id="fc-notas" value="'+escC(g.notas||'')+'">',1)+'</div>';
+}
+function casaGuardarFichaGasto(id){
+  const g=casa.gastos.find(x=>x.id===id); if(!g) return;
+  const v=k=>document.getElementById(k).value;
+  const imp=parseFloat(v('fc-imp'));
+  if(!v('fc-desc').trim()||!v('fc-fecha')||isNaN(imp)||imp<=0) return alert('Pon qué es, el día y el importe.');
+  Object.assign(g,{desc:v('fc-desc').trim(), tipo:v('fc-tipo'), periodo:v('fc-per'), fecha:v('fc-fecha'), imp, prov:v('fc-prov').trim(), notas:v('fc-notas').trim()});
+  guardarCasa(); cerrarFicha(); renderCasa();
+}
+/* Borrar pide dos toques, como en el resto de la app */
+function casaBorrar(lista,id,btn){
+  if(btn.dataset.c!=='1'){ btn.dataset.c='1'; btn.textContent='¿Seguro?'; setTimeout(()=>{btn.dataset.c='';btn.textContent='🗑 Borrar';},3000); return; }
+  casa[lista]=casa[lista].filter(x=>x.id!==id); guardarCasa(); cerrarFicha(); renderCasa();
+}
+
+function casaFichaSeguro(id){
+  const s=id?casa.seguros.find(x=>x.id===id):{id:0,tipo:'hogar',periodo:'anio'};
+  if(!s) return;
+  const L=(et,html,full)=>'<label style="font-size:12px;color:var(--muted)'+(full?';grid-column:1/-1':'')+'">'+et+html+'</label>';
+  let h='';
+  if(id){
+    const d=s.vence?diasHasta(s.vence):null;
+    const pagos=casa.gastos.filter(g=>tipoCasa(g)==='seguro' && ((s.compania&&(g.prov||'').toLowerCase().includes(s.compania.toLowerCase()))||(s.poliza&&(g.notas||'').includes(s.poliza))));
+    h+=bloqueF('El seguro',
+      filaF('Tipo',escC(TIPOS_SEGURO[s.tipo]||s.tipo))+filaF('Compañía',escC(s.compania||'—'))+
+      (s.poliza?filaF('Nº de póliza',escC(s.poliza)):'')+
+      (s.prima?filaF('Prima',fmt(s.prima)+' € '+PERIODOS[s.periodo||'anio'].toLowerCase()+' <span class="text-muted">('+fmt(s.prima*(VECES_ANIO[s.periodo||'anio']||1))+' € al año)</span>'):'')+
+      (s.vence?filaF('Vence',fmtFecha(s.vence)+(d<0?' <span style="color:var(--danger)">(venció)</span>':' <span class="text-muted">(en '+d+' días)</span>')):'')+
+      (s.tel?filaF('Teléfono de asistencia','<a href="tel:'+escC(s.tel)+'">'+escC(s.tel)+'</a>'):'')+
+      (s.cubre?filaF('Qué cubre',escC(s.cubre)):'')+(s.notas?filaF('Notas',escC(s.notas)):''));
+    if(pagos.length) h+=bloqueF('Pagos apuntados ('+pagos.length+')', pagos.sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(x=>'<tr style="cursor:pointer" onclick="casaFichaGasto('+x.id+')"><td style="padding:5px 0" class="text-muted">'+fmtFecha(x.fecha)+'</td><td style="padding:5px 8px">'+escC(x.desc)+'</td><td style="padding:5px 0;text-align:right" class="text-danger">'+fmt(x.imp)+' €</td></tr>').join(''));
+  }
+  h+='<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:'+(id?'18px':'0')+' 0 6px">'+(id?'Cambiar':'Datos del seguro')+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    L('Tipo','<select id="fs-tipo" class="casa-sel">'+Object.keys(TIPOS_SEGURO).map(k=>'<option value="'+k+'"'+(k===s.tipo?' selected':'')+'>'+TIPOS_SEGURO[k]+'</option>').join('')+'</select>')+
+    L('Compañía','<input type="text" id="fs-comp" value="'+escC(s.compania||'')+'" placeholder="Ej.: Andorrana, Assegurances…">')+
+    L('Nº de póliza','<input type="text" id="fs-pol" value="'+escC(s.poliza||'')+'">')+
+    L('Vence / se renueva','<input type="date" id="fs-vence" value="'+escC(s.vence||'')+'">')+
+    L('Prima (€)','<input type="number" step="0.01" id="fs-prima" value="'+(s.prima||'')+'">')+
+    L('Se paga','<select id="fs-per" class="casa-sel">'+['mes','tri','sem','anio'].map(k=>'<option value="'+k+'"'+(k===(s.periodo||'anio')?' selected':'')+'>'+PERIODOS[k]+'</option>').join('')+'</select>')+
+    L('Teléfono de asistencia','<input type="text" id="fs-tel" value="'+escC(s.tel||'')+'">',1)+
+    L('Qué cubre','<input type="text" id="fs-cubre" value="'+escC(s.cubre||'')+'" placeholder="Ej.: continente y contenido, daños por agua, RC">',1)+
+    L('Notas','<input type="text" id="fs-notas" value="'+escC(s.notas||'')+'">',1)+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+(id?'<button class="btn btn-secondary" style="color:var(--danger)" onclick="casaBorrar(\'seguros\','+id+',this)">🗑 Borrar</button>':'')+
+    '<button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha()">Cerrar</button>'+
+    '<button class="btn btn-primary" style="flex:2" onclick="casaGuardarSeguro('+(id||0)+')">Guardar</button></div>';
+  abrirFicha(id?'Seguro de '+(TIPOS_SEGURO[s.tipo]||s.tipo).toLowerCase():'Nuevo seguro', h);
+}
+function casaGuardarSeguro(id){
+  const v=k=>document.getElementById(k).value.trim();
+  if(!v('fs-comp')) return alert('Pon al menos la compañía.');
+  const d={tipo:v('fs-tipo'), compania:v('fs-comp'), poliza:v('fs-pol'), vence:v('fs-vence'), prima:parseFloat(v('fs-prima'))||0,
+           periodo:v('fs-per'), tel:v('fs-tel'), cubre:v('fs-cubre'), notas:v('fs-notas')};
+  if(id){ Object.assign(casa.seguros.find(x=>x.id===id), d); } else casa.seguros.push(Object.assign({id:Date.now()}, d));
+  guardarCasa(); cerrarFicha(); renderCasa();
+}
+function casaEditarDatos(){
+  abrirFicha('Datos de la casa',
+    '<div style="display:grid;gap:10px">'+
+    '<label style="font-size:12px;color:var(--muted)">Nombre<input type="text" id="cd-nom" value="'+escC(casa.nombre||'')+'"></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Dirección<input type="text" id="cd-dir" value="'+escC(casa.direccion||'')+'"></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Notas<input type="text" id="cd-not" value="'+escC(casa.notas||'')+'"></label></div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha()">Cerrar</button>'+
+    '<button class="btn btn-primary" style="flex:2" onclick="casa.nombre=document.getElementById(\'cd-nom\').value.trim()||\'Casa de Andorra\';casa.direccion=document.getElementById(\'cd-dir\').value.trim();casa.notas=document.getElementById(\'cd-not\').value.trim();guardarCasa();cerrarFicha();renderCasa()">Guardar</button></div>');
 }

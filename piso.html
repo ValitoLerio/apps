@@ -73,7 +73,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 @media(max-width:640px){header .logo{font-size:16px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="comun.css?v=202612021125">
+<link rel="stylesheet" href="comun.css?v=202612021140">
 
 <style>
 /* ── Acabado: que se lea bien en el ordenador y en el móvil ───────── */
@@ -92,6 +92,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 [data-app="piso"] td.tr{white-space:nowrap}
 [data-app="piso"] .yr-row td:first-child{padding-left:10px}
 [data-app="piso"] .fila-ficha:hover td{background:var(--accent-bg)}
+.casa-sel{width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px;font-family:var(--sans);background:var(--surface);color:var(--text)}
 [data-app="piso"] .two-col>*,[data-app="piso"] .four-col>*{min-width:0}
 [data-app="piso"] .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 /* recibos */
@@ -156,6 +157,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
     <button onclick="show('inquilinos')">Inquilinos</button>
     <button onclick="show('inversion')">Inversión</button>
     <button onclick="show('config')">Configuración</button>
+    <button onclick="show('casa')">🏡 Casa Andorra</button>
   </nav>
   <span id="sync-estado" class="sync-estado"></span>
   <a href="index.html" style="font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap">← Inicio</a>
@@ -460,6 +462,59 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 </div>
 
 <!-- CONFIG -->
+<!-- MI CASA: el piso donde vivo -->
+<div id="tab-casa" style="display:none">
+  <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:1rem">
+    <div class="section-title" style="margin:0" id="casa-titulo">Casa de Andorra</div>
+    <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px" onclick="casaEditarDatos()">✏️ Nombre y datos</button>
+    <span class="text-muted" style="font-size:13px" id="casa-sub"></span>
+  </div>
+  <div class="four-col" id="casa-metricas" style="margin-bottom:1.5rem"></div>
+  <div class="two-col" style="margin-bottom:1.5rem">
+    <div>
+      <div class="card">
+        <div class="card-title">Añadir un gasto</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group"><label>Día</label><input type="date" id="cg-fecha"></div>
+          <div class="form-group"><label>Importe (€)</label><input type="number" id="cg-imp" step="0.01" min="0" placeholder="0,00"></div>
+          <div class="form-group" style="grid-column:1/-1"><label>Tipo</label><select id="cg-tipo" class="casa-sel"></select></div>
+          <div class="form-group" style="grid-column:1/-1"><label>Qué es</label><input type="text" id="cg-desc" placeholder="Ej.: recibo de la luz de noviembre, IBI 2026, fontanero baño"></div>
+          <div class="form-group"><label>Proveedor / a quién</label><input type="text" id="cg-prov" placeholder="Ej.: FEDA, Andorra Telecom, comú"></div>
+          <div class="form-group"><label>Se paga</label><select id="cg-per" class="casa-sel">
+            <option value="una">Una vez</option><option value="mes">Cada mes</option><option value="bim">Cada 2 meses</option>
+            <option value="tri">Cada 3 meses</option><option value="sem">Cada 6 meses</option><option value="anio">Cada año</option></select></div>
+          <div class="form-group" style="grid-column:1/-1"><label>Notas <span style="font-size:11px">(nº de factura, contrato, para qué fue…)</span></label><input type="text" id="cg-notas"></div>
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-top:14px" onclick="casaGuardarGasto()">Añadir gasto</button>
+        <div id="flash-casa" class="flash flash-success">✓ Gasto añadido</div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+          <div class="card-title" style="margin:0">🛡️ Seguros</div>
+          <button class="btn btn-secondary" style="padding:5px 12px;font-size:13px" onclick="casaFichaSeguro()">+ Añadir seguro</button>
+        </div>
+        <div id="casa-seguros"></div>
+      </div>
+      <div class="card" style="margin-top:1.5rem">
+        <div class="card-title">En qué se va el dinero</div>
+        <div id="casa-portipo"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:1rem">
+      <div class="card-title" style="margin:0">Todos los gastos</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="casa-f-anio" class="casa-sel" style="width:auto" onchange="renderCasa()"></select>
+        <select id="casa-f-tipo" class="casa-sel" style="width:auto" onchange="renderCasa()"></select>
+      </div>
+    </div>
+    <div class="table-wrap" id="casa-lista"></div>
+  </div>
+</div>
+
 <div id="tab-config" style="display:none">
   <div class="section-title">Configuración</div>
   <div class="card" style="max-width:540px">
@@ -552,7 +607,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 </div>
 
 
-<script src="sync.js?v=202612021125"></script>
+<script src="sync.js?v=202612021140"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -569,7 +624,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202612021125' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202612021140' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -617,7 +672,7 @@ if (!window.Sync) (function(){
 
   Sync.iniciar('piso').then(function(){
     var s = document.createElement('script');
-    s.src = 'piso.js?v=202612021125' + Date.now();
+    s.src = 'piso.js?v=202612021140' + Date.now();
     s.onload = function(){
       Sync.mostrarEstadoEn(document.getElementById('sync-estado'));
       capa.remove();

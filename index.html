@@ -682,7 +682,7 @@
 
 </div>
 
-<script src="sync.js?v=202612021125"></script>
+<script src="sync.js?v=202612021140"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -699,7 +699,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202612021125' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202612021140' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -1632,7 +1632,7 @@ if (!window.Sync) (function(){
   document.getElementById('btn-desconectar').addEventListener('click', function(){
     if (!confirm('Se borrarán el token y los datos guardados en este navegador. Los del repositorio no se tocan. ¿Sigo?')) return;
     Sync.olvidarCredenciales();
-    ['piso_cfg','piso_meses','piso_gastos','piso_inq','piso_data_version',
+    ['piso_cfg','piso_meses','piso_gastos','piso_inq','piso_data_version','piso_casa',
      'rsch','rcam','rhid','rtheme',
      'comanda.ledger.v1','casa.libro.v1','caja.libro.v1'].forEach(function(k){ localStorage.removeItem(k); });
     mostrar();
