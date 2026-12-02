@@ -112,7 +112,7 @@ function renderDash(){
     `<table><thead><tr><th>Mes</th><th class="tr">Alquiler</th><th class="tr">Suministros</th><th class="tr">Otros</th><th class="tr">Total recibo</th><th></th></tr></thead>
     <tbody>${sorted.map(m=>{
       const sum=m.cal_cob+m.agua_cob+m.elec_cob;
-      return `<tr>
+      return `<tr class="fila-ficha" onclick="if(!event.target.closest('button'))fichaMes('${m.mes}')" title="Ver todo de este mes">
         <td class="fw500">${fmtMes(m.mes)}</td>
         <td class="tr">${fmt(m.alq)} €</td>
         <td class="tr text-muted">${fmt(sum)} €</td>
@@ -125,10 +125,10 @@ function renderDash(){
   const gs=[...gastos].sort((a,b)=>b.fecha.localeCompare(a.fecha));
   document.getElementById('tabla-gastos-dash').innerHTML=gs.length===0?'<div class="empty">Sin gastos.</div>':
     `<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th class="tr">Importe</th></tr></thead>
-    <tbody>${gs.map(g=>`<tr>
+    <tbody>${gs.map(g=>`<tr class="fila-ficha" onclick="fichaGasto(${g.id})" title="Ver todo de este gasto">
       <td class="text-muted" style="white-space:nowrap">${g.fecha}</td>
       <td style="white-space:nowrap">${etiquetaTipo(g)}</td>
-      <td>${g.desc}</td>
+      <td>${descGasto(g)}</td>
       <td class="tr text-danger">${fmt(g.imp)} €</td>
     </tr>`).join('')}</tbody></table>
     <div class="total-row"><span class="text-muted" style="font-size:12px">Total acumulado</span><span class="text-danger fw500">${fmt(totGas)} €</span></div>`;
@@ -812,7 +812,7 @@ function renderRecibos(){
         ? `<div style="font-size:11px;color:var(--warn);margin-top:2px" title="El saldo de partida guardado era ${fmt(saldoEmitido)} € y hoy saldría ${fmt(saldoHoy)} €, porque se han tocado meses anteriores">⚠︎ recalculado hoy: ${fmt(saldoHoy + cuota - totalConsumo)} €</div>`
         : '';
       html+=`<tr style="border-top:1px solid var(--border)">
-        <td style="padding:11px 16px;font-weight:500">${fmtMes(m.mes)}</td>
+        <td style="padding:11px 16px;font-weight:500;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="fichaMes('${m.mes}')" title="Ver todo de este mes">${fmtMes(m.mes)}</td>
         <td style="padding:11px 16px;text-align:right">${fmt(m.alq)} €</td>
         <td style="padding:11px 16px;text-align:right">${fmt(cuota)} €</td>
         <td style="padding:11px 16px;text-align:right;font-weight:500">${fmt(m.alq+cuota)} €</td>
@@ -1018,10 +1018,10 @@ function renderGastos(){
 
   document.getElementById('lista-gastos').innerHTML=sorted.length===0?'<div class="empty">Sin gastos de este tipo.</div>':
     `<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th class="tr">Importe</th><th></th></tr></thead>
-    <tbody>${sorted.map(g=>`<tr>
+    <tbody>${sorted.map(g=>`<tr class="fila-ficha" onclick="if(!event.target.closest('button'))fichaGasto(${g.id})" title="Ver todo de este gasto">
       <td class="text-muted" style="white-space:nowrap">${g.fecha}</td>
       <td style="white-space:nowrap">${etiquetaTipo(g)}</td>
-      <td>${g.desc}</td>
+      <td>${descGasto(g)}</td>
       <td class="tr text-danger" style="white-space:nowrap">${fmt(g.imp)} €</td>
       <td style="text-align:right"><button class="btn-ghost" onclick="delGasto(${g.id})">×</button></td>
     </tr>`).join('')}</tbody></table>
@@ -2078,3 +2078,126 @@ function flash(id){const el=document.getElementById(id);el.style.display='block'
 // ── INIT ──────────────────────────────────────────────────────────────────────
 renderDash();
 activarCompartir();
+
+
+// ── FICHA: al tocar un gasto o un mes, todo lo que tiene ──────────────────────
+/* Los gastos que se cargaron con nombre provisional no dicen qué son: se
+   marcan para que se vea que falta escribirlo. */
+function gastoSinNombre(g){ return /ítem|item \d|total año|^gasto \d{4}/i.test(g.desc||'') || !(g.desc||'').trim(); }
+function descGasto(g){
+  const e=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  return e(g.desc)+(gastoSinNombre(g)?' <span style="color:var(--warn);font-size:11.5px;white-space:nowrap">⚠️ falta decir qué es</span>':'')+
+    (g.notas?'<div class="text-muted" style="font-size:11.5px">'+e(g.notas)+'</div>':'');
+}
+function diaSemana(s){ if(!s) return ''; const d=new Date(s+'T12:00:00'); return ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()]; }
+function inqDelDia(fecha){
+  const ahi=(inquilinos||[]).filter(i=>i.entrada && i.entrada<=fecha && (!i.salida || i.salida>=fecha))
+    .sort((a,b)=>b.entrada.localeCompare(a.entrada));
+  return ahi.length ? ahi[0] : null;
+}
+function abrirFicha(titulo, html){
+  let m=document.getElementById('modal-ficha');
+  if(!m){
+    m=document.createElement('div'); m.id='modal-ficha';
+    m.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;padding:1.2rem;overflow-y:auto';
+    m.innerHTML='<div style="background:var(--surface);border-radius:var(--rl);max-width:560px;margin:2vh auto;padding:1.4rem 1.5rem;box-shadow:0 20px 60px rgba(0,0,0,.25)">'+
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><div id="ficha-titulo" style="font-family:var(--serif);font-size:20px;flex:1"></div>'+
+      '<button class="btn btn-secondary" style="padding:5px 12px" onclick="cerrarFicha()">✕</button></div><div id="ficha-cuerpo"></div></div>';
+    m.addEventListener('click',e=>{ if(e.target===m) cerrarFicha(); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape' && m.style.display==='block') cerrarFicha(); });
+    document.body.appendChild(m);
+  }
+  document.getElementById('ficha-titulo').textContent=titulo;
+  document.getElementById('ficha-cuerpo').innerHTML=html;
+  m.style.display='block'; document.body.style.overflow='hidden';
+}
+function cerrarFicha(){ const m=document.getElementById('modal-ficha'); if(m) m.style.display='none'; document.body.style.overflow=''; }
+function filaF(et, val, cls){ return '<tr><td class="text-muted" style="padding:6px 0;width:46%">'+et+'</td><td class="'+(cls||'')+'" style="padding:6px 0;text-align:right">'+val+'</td></tr>'; }
+function bloqueF(titulo, filas){ return '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px">'+titulo+'</div><table style="width:100%;font-size:14px;border-collapse:collapse">'+filas+'</table>'; }
+
+function fichaGasto(id){
+  const g=gastos.find(x=>x.id===id); if(!g) return;
+  const e=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const t=TIPOS_GASTO[tipoDe(g)], y=g.fecha.slice(0,4), mes=g.fecha.slice(0,7);
+  const delAnio=gastos.filter(x=>x.fecha.startsWith(y)), totAnio=delAnio.reduce((a,x)=>a+x.imp,0);
+  const mismoTipo=gastos.filter(x=>x.id!==g.id && tipoDe(x)===tipoDe(g)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const inq=inqDelDia(g.fecha), rec=meses.find(m=>m.mes===mes);
+  const ingAnio=meses.filter(m=>m.mes.startsWith(y)).reduce((a,m)=>a+m.total+(m.otros||0),0);
+  let h='';
+  if(gastoSinNombre(g)) h+='<div style="background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:13.5px;margin-bottom:6px">⚠️ Este gasto no dice qué es. Escríbelo abajo en «Qué es» y pulsa Guardar.</div>';
+  h+=bloqueF('El gasto',
+    filaF('Importe','<b class="text-danger">'+fmt(g.imp)+' €</b>')+
+    filaF('Día',fmtFecha(g.fecha)+' <span class="text-muted">('+diaSemana(g.fecha)+')</span>')+
+    filaF('Tipo',t.icono+' '+t.nombre)+
+    filaF('Qué es',e(g.desc))+
+    (g.notas?filaF('Notas',e(g.notas)):''));
+  h+=bloqueF('En ese momento',
+    filaF('Inquilino',inq?e(inq.nombre)+(inq.alq?' <span class="text-muted">('+fmt(inq.alq)+' €/mes)</span>':''):'<span class="text-muted">el piso estaba vacío</span>')+
+    filaF('Recibo de '+fmtMes(mes),rec?fmt(rec.total)+' €':'<span class="text-muted">no hay</span>')+
+    filaF('Gastos de '+y,fmt(totAnio)+' € <span class="text-muted">('+delAnio.length+')</span>')+
+    filaF('Este gasto es del año',totAnio>0?(g.imp/totAnio*100).toFixed(1).replace('.',',')+' %':'—')+
+    filaF('Ingresos de '+y,fmt(ingAnio)+' €','text-success'));
+  if(mismoTipo.length) h+=bloqueF('Más gastos del mismo tipo ('+mismoTipo.length+')',
+    mismoTipo.slice(0,8).map(x=>'<tr style="cursor:pointer" onclick="fichaGasto('+x.id+')"><td style="padding:5px 0" class="text-muted">'+fmtFecha(x.fecha)+'</td><td style="padding:5px 8px">'+e(x.desc)+'</td><td style="padding:5px 0;text-align:right" class="text-danger">'+fmt(x.imp)+' €</td></tr>').join(''));
+  h+='<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px">Cambiar</div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<label style="grid-column:1/-1;font-size:12px;color:var(--muted)">Qué es<input type="text" id="fg-desc" value="'+e(g.desc)+'"></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Tipo<select id="fg-tipo" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:14px;background:var(--surface);color:var(--text)">'+
+      Object.keys(TIPOS_GASTO).map(k=>'<option value="'+k+'"'+(k===tipoDe(g)?' selected':'')+'>'+TIPOS_GASTO[k].icono+' '+TIPOS_GASTO[k].nombre+'</option>').join('')+'</select></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Día<input type="date" id="fg-fecha" value="'+e(g.fecha)+'"></label>'+
+    '<label style="font-size:12px;color:var(--muted)">Importe (€)<input type="number" step="0.01" id="fg-imp" value="'+g.imp+'"></label>'+
+    '<label style="grid-column:1/-1;font-size:12px;color:var(--muted)">Notas (proveedor, factura, para qué fue…)<input type="text" id="fg-notas" value="'+e(g.notas||'')+'"></label>'+
+    '</div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha()">Cerrar</button>'+
+    '<button class="btn btn-primary" style="flex:2" onclick="guardarFichaGasto('+g.id+')">Guardar</button></div>';
+  abrirFicha('Gasto del '+fmtFecha(g.fecha), h);
+}
+function guardarFichaGasto(id){
+  const g=gastos.find(x=>x.id===id); if(!g) return;
+  const desc=document.getElementById('fg-desc').value.trim(), fecha=document.getElementById('fg-fecha').value;
+  const imp=parseFloat(document.getElementById('fg-imp').value);
+  if(!desc||!fecha||isNaN(imp)||imp<=0) return alert('Pon qué es, el día y el importe.');
+  g.desc=desc; g.fecha=fecha; g.imp=imp; g.tipo=document.getElementById('fg-tipo').value;
+  const n=document.getElementById('fg-notas').value.trim(); if(n) g.notas=n; else delete g.notas;
+  LS.set('piso_gastos',gastos); cerrarFicha(); renderGastos(); renderDash();
+}
+
+function fichaMes(mes){
+  const m=meses.find(r=>r.mes===mes); if(!m) return;
+  const inq=inqDelMes(mes), cuota=cuotaDelMes(m), y=mes.slice(0,4);
+  const gm=gastos.filter(g=>g.fecha.startsWith(mes));
+  const saldoAnt=(m.saldo_ant!=null)?m.saldo_ant:(cuota?calcularSaldoAcumulado(mes):null);
+  const pct=p=>p?' <span class="text-muted">(+'+p+' %)</span>':'';
+  let h=bloqueF('El recibo',
+    filaF('Inquilino',inq)+
+    filaF('Alquiler',fmt(m.alq)+' €')+
+    (cuota?filaF('Cuota de consumos',fmt(cuota)+' €'):'')+
+    ((m.otros||0)?filaF('Otros ingresos',fmt(m.otros)+' €','text-info'):'')+
+    filaF('<b>Total cobrado</b>','<b class="text-success">'+fmt(m.total+(m.otros||0))+' €</b>'));
+  const hayCal=m.cal_act||m.cal_ant, hayAg=m.agua_act||m.agua_ant, hayEl=m.elec_directo||m.elec_con;
+  if(hayCal||hayAg||hayEl){
+    let f='';
+    if(hayCal) f+=filaF('🔥 Calefacción','lectura '+m.cal_ant+' → '+m.cal_act+' = <b>'+fmt(m.cal_cons)+'</b> a '+String(m.cal_preu).replace('.',',')+' €')+
+                 filaF('&nbsp;&nbsp;cuesta / se cobra',fmt(m.cal_con)+' € / '+fmt(m.cal_cob)+' €'+pct(m.cal_pct));
+    if(hayAg) f+=filaF('💧 Agua caliente','lectura '+m.agua_ant+' → '+m.agua_act+' = <b>'+fmt(m.agua_cons)+'</b> a '+String(m.agua_preu).replace('.',',')+' €')+
+                filaF('&nbsp;&nbsp;cuesta / se cobra',fmt(m.agua_con)+' € / '+fmt(m.agua_cob)+' €'+pct(m.agua_pct));
+    if(hayEl) f+=filaF('⚡ Electricidad','factura '+fmt(m.elec_directo||m.elec_con)+' €')+
+                filaF('&nbsp;&nbsp;se cobra',fmt(m.elec_cob)+' €'+pct(m.elec_pct));
+    f+=filaF('<b>Total consumos</b>','<b>'+fmt((m.cal_cob||0)+(m.agua_cob||0)+(m.elec_cob||0))+' €</b>');
+    h+=bloqueF('Consumos',f);
+  }
+  if(cuota){
+    h+=bloqueF('Fondo de consumos (los '+fmt(cuota)+' € al mes)',
+      (saldoAnt!=null?filaF('Saldo que había antes',fmt(saldoAnt)+' €'):'')+
+      (m.liquidacion!=null?filaF('Lo que sobra o falta este mes',(m.liquidacion>=0?'+':'−')+fmt(Math.abs(m.liquidacion))+' €',m.liquidacion>=0?'text-success':'text-danger'):'')+
+      (saldoAnt!=null&&m.liquidacion!=null?filaF('<b>Saldo después</b>','<b>'+fmt(saldoAnt+m.liquidacion)+' €</b>'):''));
+  }
+  h+=bloqueF('Gastos de este mes'+(gm.length?' ('+gm.length+')':''),
+    gm.length?gm.map(g=>'<tr style="cursor:pointer" onclick="fichaGasto('+g.id+')"><td style="padding:5px 0" class="text-muted">'+fmtFecha(g.fecha)+'</td><td style="padding:5px 8px">'+descGasto(g)+'</td><td style="padding:5px 0;text-align:right" class="text-danger">'+fmt(g.imp)+' €</td></tr>').join('')
+      :'<tr><td class="text-muted" style="padding:5px 0">Ninguno</td></tr>');
+  const gTot=gm.reduce((a,g)=>a+g.imp,0);
+  h+=bloqueF('Resultado del mes', filaF('Cobrado − gastos','<b class="'+((m.total+(m.otros||0)-gTot)>=0?'text-success':'text-danger')+'">'+fmt(m.total+(m.otros||0)-gTot)+' €</b>'));
+  h+='<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha()">Cerrar</button>'+
+    '<button class="btn btn-secondary" style="flex:1" onclick="cerrarFicha();verRecibo(\''+mes+'\')">👁 Ver recibo</button>'+
+    '<button class="btn btn-secondary" style="flex:1;color:var(--info)" onclick="cerrarFicha();editarRecibo(\''+mes+'\')">✏️ Editar</button></div>';
+  abrirFicha(fmtMes(mes), h);
+}
