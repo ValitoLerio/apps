@@ -73,7 +73,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 @media(max-width:640px){header .logo{font-size:16px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="comun.css?v=202612021140">
+<link rel="stylesheet" href="comun.css?v=202612021144">
 
 <style>
 /* ── Acabado: que se lea bien en el ordenador y en el móvil ───────── */
@@ -93,6 +93,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 [data-app="piso"] .yr-row td:first-child{padding-left:10px}
 [data-app="piso"] .fila-ficha:hover td{background:var(--accent-bg)}
 .casa-sel{width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px;font-family:var(--sans);background:var(--surface);color:var(--text)}
+details.plegable>summary{list-style:none}details.plegable>summary::-webkit-details-marker{display:none}details.plegable>summary::before{content:"▸ ";color:var(--muted)}details.plegable[open]>summary::before{content:"▾ "}
 [data-app="piso"] .two-col>*,[data-app="piso"] .four-col>*{min-width:0}
 [data-app="piso"] .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 /* recibos */
@@ -383,12 +384,13 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
         <div class="section-title" style="margin-bottom:0">Gastos registrados</div>
         <select id="g-filtro" style="border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:13px;font-family:var(--sans);background:var(--surface);color:var(--text);cursor:pointer;margin-left:auto"></select>
       </div>
-      <!-- Mes a mes: lo cobrado, lo gastado y lo que queda -->
-      <div class="card" style="margin-bottom:1rem"><div class="card-title" style="font-size:15px">Saldo mes a mes</div>
-        <div class="table-wrap" id="saldo-mensual"></div></div>
+      <div class="text-muted" style="font-size:13px;margin:-6px 0 10px">Toca un gasto para ver todo lo que es, cambiarle el nombre o el tipo.</div>
+      <div class="card" style="margin-bottom:1rem"><div class="table-wrap" id="lista-gastos"></div></div>
       <div class="card" style="margin-bottom:1rem"><div class="card-title" style="font-size:15px">Por tipo de gasto</div>
         <div id="resumen-gastos"></div></div>
-      <div class="card"><div class="table-wrap" id="lista-gastos"></div></div>
+      <!-- Mes a mes: lo cobrado, lo gastado y lo que queda -->
+      <details class="card plegable"><summary class="card-title" style="font-size:15px;margin:0;cursor:pointer">Saldo mes a mes <span class="text-muted" style="font-family:var(--sans);font-size:12px;font-weight:400">(toca para ver)</span></summary>
+        <div class="table-wrap" id="saldo-mensual" style="margin-top:1rem"></div></details>
     </div>
   </div>
 </div>
@@ -607,7 +609,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 </div>
 
 
-<script src="sync.js?v=202612021140"></script>
+<script src="sync.js?v=202612021144"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -624,7 +626,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202612021140' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202612021144' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -672,7 +674,7 @@ if (!window.Sync) (function(){
 
   Sync.iniciar('piso').then(function(){
     var s = document.createElement('script');
-    s.src = 'piso.js?v=202612021140' + Date.now();
+    s.src = 'piso.js?v=202612021144' + Date.now();
     s.onload = function(){
       Sync.mostrarEstadoEn(document.getElementById('sync-estado'));
       capa.remove();
