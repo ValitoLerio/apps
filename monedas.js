@@ -224,7 +224,7 @@ function porPaisHTML(l){
               '<span class="disco falta">' + esc(valorTxt(p)) + '</span>' +
               '<small>' + esc(p.notas || "Falta") + '</small>' + (dondeCorto(p) ? '<small class="sitio">📍 ' + esc(dondeCorto(p)) + '</small>' : "") + '</button>';
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
-              '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
+              '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) + fotoImg(p) +
               (p.ceca ? '<span class="x ceca">' + esc(p.ceca) + '</span>' : "") +
               (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : "") + '</span>' +
               '<small>' + esc(valorTxt(p)) + (p.ceca ? " · " + esc(p.ceca) : "") + (p.serie ? " · " + esc(p.serie) : "") + (p.notas ? " · " + esc(p.notas) : "") + '</small>' +
@@ -371,6 +371,8 @@ var COLE_CAT = [
   ["España",2025,40,"Crucero de instrucción Juan Sebastián de Elcano"],
   ["España",2026,60,"Academia General del Aire y del Espacio"]
 ];
+/* La foto de la moneda, si le has puesto una */
+function fotoImg(p){ return p && p.foto ? '<img src="' + esc(p.foto) + '" alt="">' : ''; }
 function esCole(p){ return p.ambito === "euro" && !esBillete(p) && +p.valor > 2; }
 /* Las del catálogo de un país, con la tuya puesta si la tienes: primero por
    el tema, y las que no lo dicen van a la primera libre de su año y valor. */
@@ -398,7 +400,7 @@ function botonColeFalta(pa, e){
 }
 function botonColeTengo(p, tema){
   return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(tema || p.notas || "") + '">' +
-    '<span class="disco ' + metal(p) + '">' + esc(valorTxt(p)) + (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : '') + '</span>' +
+    '<span class="disco ' + metal(p) + '">' + esc(valorTxt(p)) + fotoImg(p) + (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : '') + '</span>' +
     '<small>' + esc(tema || p.notas || valorTxt(p)) + '</small>' + (dondeCorto(p) ? '<small class="sitio">📍 ' + esc(dondeCorto(p)) + '</small>' : '') + '</button>';
 }
 function coleHTML(nq){
@@ -448,7 +450,7 @@ function conmHTML(nq){
     return '<div class="pais"><h3>' + esc(pa) + '<span>tienes ' + t + ' de ' + r.cat.length + ' · faltan ' + (r.cat.length - t) + '</span></h3>' +
       '<div class="huecos" style="padding:4px 0 8px">' + l.slice().sort(function(x, y){ return String(x.c.anio).localeCompare(String(y.c.anio)) || x.i - y.i; }).map(function(e){
           if (e.p) return '<button class="hueco" type="button" data-id="' + esc(e.p.id) + '" title="' + esc(e.c.tema) + '">' +
-            '<span class="disco e2 conm">2 €' + (cuantas(e.p) > 1 ? '<span class="x">×' + cuantas(e.p) + '</span>' : '') + '</span>' +
+            '<span class="disco e2 conm">2 €' + fotoImg(e.p) + (cuantas(e.p) > 1 ? '<span class="x">×' + cuantas(e.p) + '</span>' : '') + '</span>' +
             '<small>' + esc(e.c.anio) + ' · ' + esc(e.c.tema) + '</small>' + (dondeCorto(e.p) ? '<small class="sitio">📍 ' + esc(dondeCorto(e.p)) + '</small>' : '') + '</button>';
           return '<button class="hueco" type="button" data-falta="' + esc(pa) + '|' + esc(e.c.anio) + '|' + esc(e.c.tema) + '" title="Falta: ' + esc(e.c.tema) + '">' +
             '<span class="disco falta">Falta</span><small>' + esc(e.c.anio) + ' · ' + esc(e.c.tema) + '</small>' + (e.c.comun ? '<small class="sitio">común</small>' : '') + '</button>';
@@ -482,7 +484,7 @@ function porAlbum(l){
               '<span class="disco falta">Falta' + (p.pos ? '<span class="x pos">' + esc(p.pos) + '</span>' : "") + '</span>' +
               '<small>' + esc(p.pais || "") + ' ' + esc(p.anio || "") + '</small>' + (p.notas ? '<small class="sitio">' + esc(p.notas) + '</small>' : '') + '</button>';
             return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(p.notas || "") + '">' +
-              '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) +
+              '<span class="disco ' + metal(p) + (p.conmemorativa ? " conm" : "") + '">' + esc(valorTxt(p)) + fotoImg(p) +
               (p.ceca ? '<span class="x ceca">' + esc(p.ceca) + '</span>' : "") +
               (p.pos ? '<span class="x pos">' + esc(p.pos) + '</span>' : "") + '</span>' +
               '<small>' + esc(p.pais || "") + ' ' + esc(p.anio || "") + '</small></button>';
@@ -750,7 +752,12 @@ function ficha(id){
   var p = libro.piezas.find(function(x){ return x.id === id; }); if (!p) return;
   ventana('<h2 style="font-size:24px">' + (p.tengo === false ? "Falta · " : "") + (esBillete(p) ? "Billete · " : "") + esc(p.pais || "Moneda") + ' ' + esc(p.anio || "") + '</h2>' +
     (p.tengo === false ? '<p class="ya" style="margin:8px 0 0;font-size:16px">Esta te falta' + (p.notas ? ': <b>' + esc(p.notas) + '</b>' : '') + '. Su hueco es <b>' + esc(donde(p)) + '</b>. Cuando la tengas, pulsa <b>Guardar</b> y queda puesta.</p>' : '') +
-    (p.tengo === false ? '' : donde(p) ? '<p class="ya" style="margin:8px 0 0;font-size:16px">📍 Está en <b>' + esc(donde(p)) + '</b></p>' : '<p class="estado">Todavía no has puesto en qué álbum está.</p>') + formHTML(p),
+    (p.tengo === false ? '' : donde(p) ? '<p class="ya" style="margin:8px 0 0;font-size:16px">📍 Está en <b>' + esc(donde(p)) + '</b></p>' : '<p class="estado">Todavía no has puesto en qué álbum está.</p>') +
+    (p.tengo === false ? '' : '<div id="fotoCaja" style="display:flex;gap:12px;align-items:center;margin:12px 0 4px">' +
+      (p.foto ? '<img src="' + esc(p.foto) + '" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--brass2)">' : '') +
+      '<label class="btn" style="cursor:pointer;margin:0">📷 ' + (p.foto ? 'Cambiar la foto' : 'Poner foto') +
+        '<input type="file" accept="image/*" id="fotoIn" style="display:none"></label>' +
+      (p.foto ? '<button type="button" class="btn" id="fotoQuitar">Quitar foto</button>' : '') + '</div>') + formHTML(p),
     [["Borrar", "malo", function(){
         ventana('<p style="font-size:17px">¿Borrar ' + esc(valorTxt(p)) + ' de ' + esc(p.pais) + ' ' + esc(p.anio) + '?</p>',
           [["No", "", function(){ ficha(id); }], ["Sí, borrar", "fuerte", function(){
@@ -758,6 +765,26 @@ function ficha(id){
      ["Cerrar", "", cerrar],
      ["Guardar", "fuerte", function(){ if (pararSiRepe(p)) return; if (guardarPieza(leerForm(p))) cerrar(); }]]);
   prepararForm(p);
+  /* La foto se guarda al momento, en pequeño, recortada en redondo */
+  var fi = $("#fotoIn");
+  if (fi) fi.addEventListener("change", function(){
+    var f = fi.files && fi.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var im = new Image();
+      im.onload = function(){
+        var lado = Math.min(im.width, im.height), T = 320, c = document.createElement("canvas");
+        c.width = T; c.height = T;
+        c.getContext("2d").drawImage(im, (im.width - lado) / 2, (im.height - lado) / 2, lado, lado, 0, 0, T, T);
+        p.foto = c.toDataURL("image/jpeg", 0.82);
+        guardarTodo(); pintar(); ficha(id);
+      };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+  var fq = $("#fotoQuitar");
+  if (fq) fq.addEventListener("click", function(){ delete p.foto; guardarTodo(); pintar(); ficha(id); });
 }
 
 /* ── Imprimir en A4, como las hojas de Lito ──
