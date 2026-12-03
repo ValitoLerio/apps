@@ -1354,8 +1354,11 @@ if (!window.Sync) (function(){
 
   function resumenCaja(seccion){
     var libro = leer(seccion['caja.libro.v1'], {});
-    var ym = new Date().toISOString().slice(0,7);
-    var hoy = new Date().toISOString().slice(0,10);
+    /* Fecha de aquí, no la de Londres: con toISOString, pasada la
+       medianoche salía todavía el día (y el mes) de antes. */
+    var ahora = new Date();
+    var hoy = ahora.getFullYear() + '-' + ('0'+(ahora.getMonth()+1)).slice(-2) + '-' + ('0'+ahora.getDate()).slice(-2);
+    var ym = hoy.slice(0,7);
     var dias = (libro.dias||[]);
 
     var delMes = dias.filter(function(d){ return (d.fecha||'').slice(0,7) === ym; });
@@ -1363,7 +1366,8 @@ if (!window.Sync) (function(){
 
     /* La caja amarilla es el recuento de la última noche, no una suma:
        es un fondo que se cuenta, no un cajón donde se va echando. */
-    var conRecuento = dias.filter(function(d){
+    /* Sólo el mes en curso: lo de otros meses no sale en el inicio. */
+    var conRecuento = delMes.filter(function(d){
       return d.aAmarilla !== null && d.aAmarilla !== undefined && d.aAmarilla !== '';
     }).sort(function(a,b){ return String(a.fecha||'').localeCompare(String(b.fecha||'')); });
     var amarilla = conRecuento.length ? (+conRecuento[conRecuento.length-1].aAmarilla || 0) : 0;

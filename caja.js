@@ -647,7 +647,10 @@ function verDia(main){
      Ahora sale lo que había en la amarilla ESE día: el último recuento
      de ese día o de antes, y con su fecha puesta, que es lo que faltaba
      para que la cifra se explique sola. */
+  /* Sólo cuenta un recuento del mismo mes: lo de otros meses no sale
+     en esta pantalla. */
   var regAmarilla=recuentoHasta(ui.dia);
+  if(regAmarilla && regAmarilla.fecha.slice(0,7)!==ui.dia.slice(0,7)) regAmarilla=null;
   var guardado=regAmarilla ? r2(+regAmarilla.aAmarilla||0) : 0;
   var fechaGuardado=regAmarilla ? regAmarilla.fecha : null;
   var esDeHoy=(fechaGuardado===ui.dia);
@@ -802,7 +805,7 @@ function verDia(main){
               ? (esDeHoy
                   ? "lo contaste este mismo día"
                   : "contado el "+esc(dmy(fechaGuardado))+", que es el último antes de éste")
-              : "nadie ha contado la amarilla antes de este día")+'</div></div>'+
+              : "este mes todavía no se ha contado")+'</div></div>'+
           '<div style="text-align:right">'+
             (objetivoAmarilla()<=0 ? ""
               : falta>0
@@ -3502,9 +3505,11 @@ function quienesAdelantan(){
   (libro.adelantos||[]).forEach(function(a){ if(a.quien && l.indexOf(a.quien)<0) l.push(a.quien); });
   return l;
 }
-function debeA(quien){
+/* Con mes ("2026-12") sólo cuenta los apuntes de ese mes. */
+function debeA(quien, mes){
   return r2((libro.adelantos||[]).reduce(function(s,a){
     if(a.quien!==quien) return s;
+    if(mes && (a.fecha||"").slice(0,7)!==mes) return s;
     return s+(a.tipo==="devuelve" ? -(+a.importe||0) : (+a.importe||0));
   },0));
 }
@@ -3563,12 +3568,12 @@ function verAdelantos(main){
 function adelantosDelDia(fecha){
   return (libro.adelantos||[]).filter(function(a){ return a.fecha===fecha; });
 }
-function pendientesAdelantos(){
-  return quienesAdelantan().map(function(q){ return {quien:q, debe:debeA(q)}; })
+function pendientesAdelantos(mes){
+  return quienesAdelantan().map(function(q){ return {quien:q, debe:debeA(q, mes)}; })
                            .filter(function(x){ return x.debe>0.004; });
 }
 function tarjetaAdelantosDia(fecha){
-  var hoy=adelantosDelDia(fecha), pend=pendientesAdelantos();
+  var hoy=adelantosDelDia(fecha), pend=pendientesAdelantos((fecha||"").slice(0,7));
   return '<div class="tarjeta" id="tarjetaAdelantos" style="margin-bottom:16px">'+
     '<div class="tarjeta-cab"><h2>💶 Dinero adelantado</h2>'+
       '<span style="display:flex;gap:8px;flex-wrap:wrap">'+
@@ -3587,7 +3592,7 @@ function tarjetaAdelantosDia(fecha){
           }).join("")
         : '<p class="nota" style="margin:0 0 4px">Este día nadie ha puesto ni recuperado dinero.</p>')+
       (pend.length
-        ? '<p class="nota" style="margin:8px 0 0">Pendiente de devolver: '+
+        ? '<p class="nota" style="margin:8px 0 0">Pendiente de devolver este mes: '+
           pend.map(function(x){ return '<b>'+esc(x.quien)+' '+eur(x.debe)+'</b>'; }).join(" · ")+'</p>'
         : '')+
     '</div></div>';
