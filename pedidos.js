@@ -214,6 +214,21 @@ function esViejo(p){
    traen, del más barato al más caro. Agrupar por nombre a secas juntaría
    el CROISSANT de congelados con el de comidas, que son cosas distintas
    en la hoja; por eso la sección entra en la llave. */
+/* El preferido guarda por qué: «precio» o «calidad». */
+function motivoPref(p){ return p&&p.preferido ? (p.preferido==="calidad"?"calidad":"precio") : ""; }
+function chapaPref(p, id){
+  var m=motivoPref(p); if(!m) return "";
+  return '<span class="chapa pref" style="font-size:10.5px">'+(m==="calidad"?"🏅 preferido por calidad":"💶 preferido por precio")+'</span>';
+}
+function botonesPref(id, p){
+  var m=motivoPref(p);
+  function b(mot, txt){
+    return '<button class="btn suave sm'+(m===mot?' pref-on':'')+'" data-preferir="'+esc(id)+'|'+mot+'" '+
+      'title="'+(m===mot?"Quitar preferido":"Preferir a este proveedor por "+mot)+'" '+
+      'style="padding:1px 6px;font-size:11.5px">'+txt+'</button>';
+  }
+  return '<span class="pref-botones">'+b("precio","💶 precio")+b("calidad","🏅 calidad")+'</span>';
+}
 function llaveDe(p){ return (p.seccion||"")+" · "+norm(p.nombre); }
 function agrupar(lista){
   var mapa={}, orden=[];
@@ -223,18 +238,26 @@ function agrupar(lista){
     mapa[k].ofertas.push(p);
   });
   orden.forEach(function(g){
-    /* Los que no tienen precio puesto van al final: no compiten. */
+    /* El proveedor preferido, el que él ha elegido, va siempre el
+       primero. Los que no tienen precio puesto van al final: no compiten. */
     g.ofertas.sort(function(a,b){
+      if(!!a.preferido!==!!b.preferido) return a.preferido ? -1 : 1;
       var pa=conIgi(a), pb=conIgi(b);
       if(!pa && !pb) return String(a.proveedor).localeCompare(b.proveedor);
       if(!pa) return 1;
       if(!pb) return -1;
       return pa-pb;
     });
-    var conPrecio=g.ofertas.filter(function(o){ return conIgi(o)>0; });
+    /* El más barato se busca por precio: el preferido va primero en la
+       lista pero no por eso es el más barato. */
+    var conPrecio=g.ofertas.filter(function(o){ return conIgi(o)>0; })
+                   .sort(function(a,b){ return conIgi(a)-conIgi(b); });
     g.mejor = conPrecio.length>1 ? conPrecio[0] : null;   /* con uno solo no hay "el más barato" */
     g.ahorro = conPrecio.length>1
       ? r2(conIgi(conPrecio[conPrecio.length-1])-conIgi(conPrecio[0])) : 0;
+  });
+  orden.forEach(function(g){
+    g.preferido=g.ofertas.filter(function(o){ return o.preferido; })[0] || null;
   });
   orden.sort(function(a,b){ return norm(a.nombre).localeCompare(norm(b.nombre)); });
   return orden;
@@ -1265,6 +1288,10 @@ function pintarRecorrido(q){
       });
     }
   }
+  /* Cuántos proveedores tiene cada producto: con uno solo no hay a
+     quién preferir. */
+  var cuantos={};
+  libro.productos.forEach(function(p){ if(p.proveedor){ var k=llaveDe(p); cuantos[k]=(cuantos[k]||0)+1; } });
   var html=bs.map(function(b, n){
     if(!b.zona && !b.items.length) return "";
     var filas=b.items.map(function(k){
@@ -1275,7 +1302,8 @@ function pintarRecorrido(q){
       }
       var lp=delPedido(p.id), campo=unidadPuesta(p, lp);
       var com=(libro.proveedores[p.proveedor]||{}).contacto||"";
-      return '<tr data-li="'+p.id+'" class="'+(hayPedido(lp)?'li-pedido':'')+(reSel[p.id]?' re-elegido':'')+'">'+
+      var hayVarios=(cuantos[llaveDe(p)]||0)>1 && p.proveedor;
+      return '<tr data-li="'+p.id+'" class="'+(hayPedido(lp)?'li-pedido':'')+(reSel[p.id]?' re-elegido':'')+(p.preferido?' re-pref':'')+'">'+
         '<td><div style="display:flex;gap:6px;align-items:center">'+
           '<input type="checkbox" class="re-sel" data-sel="'+p.id+'"'+(reSel[p.id]?' checked':'')+' title="Seleccionar para mover varios a la vez">'+
           '<span class="re-asa" title="Arrastra a otra zona">⠿</span>'+
@@ -1292,7 +1320,9 @@ function pintarRecorrido(q){
                   (b.zona && b.zona!==SIN_ORDENAR ? 'Zona: '+esc(b.zona.slice(2)) : '<b>Colocar</b>')+'</button>')+
           '</div></div></td>'+
         '<td>'+contador(p.id, campo, lp[campo], etiquetaEnvase(p))+'</td>'+
-        '<td><textarea data-c="proveedor" rows="1" class="crece" '+inp+'>'+esc(p.proveedor||"")+'</textarea></td>'+
+        '<td><textarea data-c="proveedor" rows="1" class="crece" '+inp+'>'+esc(p.proveedor||"")+'</textarea>'+
+          (p.preferido ? '<div style="margin-top:4px">'+chapaPref(p)+'</div>' : '')+
+          (hayVarios ? '<div style="margin-top:3px">'+botonesPref(p.id, p)+'</div>' : '')+'</td>'+
         '<td><input data-c="precio" type="number" step="0.01" min="0" inputmode="decimal" value="'+(p.precio!=null?esc(p.precio):"")+'" '+inp.replace('style="','style="text-align:right;')+'></td>'+
         '<td class="num" style="white-space:nowrap"><span data-neto><b>'+(p.precio?eur(conIgi(p)):"—")+'</b></span>'+
           '<br><small data-fecha style="color:var(--muted)">'+esc(dmy(p.fecha))+'</small></td>'+
@@ -1698,6 +1728,7 @@ function lineaOferta(o, g){
   var pedida=hayPedido(l);
   var neto=conIgi(o);
   var esMejor=(g.mejor && g.mejor.id===o.id);
+  var esPref=!!o.preferido;
   var meses=mesesDe(o.fecha);
   var caja=+o.udsCaja||0;
 
@@ -1723,9 +1754,10 @@ function lineaOferta(o, g){
      es donde está el botón de arreglarlo. */
   if(l.cajas && !(caja>0)) info.push('<span class="viejo">caja sin tamaño: no suma</span>');
 
-  return '<div class="oferta'+(esMejor?" mejor":"")+(pedida?" encargada":"")+'" data-of="'+esc(o.id)+'">'+
+  return '<div class="oferta'+(esMejor?" mejor":"")+(esPref?" preferida":"")+(pedida?" encargada":"")+'" data-of="'+esc(o.id)+'">'+
     '<div class="of-quien">'+
       '<div class="of-prov">'+esc(o.proveedor||"— sin proveedor —")+
+        (esPref?' '+chapaPref(o):"")+
         (esMejor?' <span class="chapa ok" style="font-size:10.5px">más barato</span>':"")+'</div>'+
       '<div class="of-precio'+(esMejor?" mejor":"")+(neto?"":" sin")+'">'+
         (neto?eur(o.precio):"sin precio")+
@@ -1733,7 +1765,11 @@ function lineaOferta(o, g){
       desglose(o)+
       '<div class="of-info">'+info.join("")+
         ' <button class="btn suave sm" data-editar="'+esc(o.id)+'" '+
-        'style="padding:0 4px;font-size:11.5px;text-decoration:underline">cambiar</button></div>'+
+        'style="padding:0 4px;font-size:11.5px;text-decoration:underline">cambiar</button>'+
+        /* Con un solo proveedor no hay a quién preferir. */
+        (g.ofertas.length>1 && o.proveedor
+          ? ' <span class="nota" style="margin:0 2px 0 6px">preferir por</span>'+botonesPref(o.id, o)
+          : "")+'</div>'+
     '</div>'+
     '<div class="of-acciones">'+
       (function(){
@@ -1776,6 +1812,24 @@ function selectorUnidad(id, campo, etiquetaCaja){
    número, el color de la línea y la barra de abajo— porque con 573
    fichas un repintado se nota y, peor, se lleva el foco del buscador. */
 function engancharFichas(caja){
+  /* El proveedor preferido de cada producto: a quién se lo quiere
+     comprar. Uno por producto; elegir otro quita el anterior. */
+  caja.querySelectorAll("[data-preferir]").forEach(function(b){
+    b.addEventListener("click", function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var t=b.getAttribute("data-preferir").split("|");
+      var o=productoPorId(t[0]); if(!o) return;
+      var mot=t[1]==="calidad"?"calidad":"precio";
+      var poner=motivoPref(o)!==mot, llave=llaveDe(o);
+      libro.productos.forEach(function(p){ if(llaveDe(p)===llave) delete p.preferido; });
+      if(poner) o.preferido=mot;
+      guardar();
+      avisar(poner ? (o.nombre+": "+o.proveedor+", preferido por "+mot) : "Preferido quitado");
+      if(document.getElementById("resultado")) pintarResultado();
+      else if(document.getElementById("re_q")) pintarRecorrido(document.getElementById("re_q").value);
+      else pintar();
+    });
+  });
   /* La estrella pone o quita la ficha entera del repaso: todos los
      proveedores de ese producto a la vez, que el repaso va de qué miras,
      no de a quién se lo compras. */
