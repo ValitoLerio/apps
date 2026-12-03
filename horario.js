@@ -4405,6 +4405,55 @@ function planRellenar(){
     });
   })();
 
+  /* La rotación sigue a la última semana que está completa, la que hizo
+     Lito a mano: se busca en qué punto de la rueda está cada uno esa
+     semana (quién abre, quién cierra, a qué hora entra cada camarero) y
+     se sigue desde ahí, en vez de contar desde una semana fija. */
+  (function(){
+    var ini = new Date(dias[0].y, dias[0].m, dias[0].d), L0 = lunesDe(ini), ref = null;
+    function cuenta(s){ var g = p.gente[s.id]; return g && g.grupo !== 'no'; }
+    for (var k = 1; k <= 4 && !ref; k++) {
+      var Lk = new Date(L0.getFullYear(), L0.getMonth(), L0.getDate() - 7 * k), completa = true, alguien = false;
+      lista.forEach(function(s){
+        if (!cuenta(s)) return;
+        for (var i = 0; i < 7; i++) {
+          var f = new Date(Lk.getFullYear(), Lk.getMonth(), Lk.getDate() + i), dF = {y:f.getFullYear(), m:f.getMonth(), d:f.getDate()};
+          if (antesDeAlta(s, dF)) continue;
+          alguien = true;
+          if (!gcAt(s.id, dF)) completa = false;
+        }
+      });
+      if (completa && alguien) ref = Lk;
+    }
+    if (!ref) return;
+    var real = tiposReales(ref), horaReal = {};
+    lista.forEach(function(s){
+      var n = {}, max = 0;
+      for (var i = 0; i < 7; i++) {
+        var f = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + i);
+        var c = gcAt(s.id, {y:f.getFullYear(), m:f.getMonth(), d:f.getDate()});
+        if (!c || c.estado !== 'trabajo' || !c.inicio) continue;
+        var h = parseInt(c.inicio, 10); n[h] = (n[h] || 0) + 1;
+      }
+      Object.keys(n).forEach(function(h){ if (n[h] > max) { max = n[h]; horaReal[s.id] = +h; } });
+    });
+    var base0 = new Date(base.getFullYear(), base.getMonth(), base.getDate()), mejor = 0, puntos = -1;
+    for (var d = 0; d < 12; d++) {
+      base = new Date(base0.getFullYear(), base0.getMonth(), base0.getDate() - 7 * d);
+      semIni = semanasEntre(base, ini); tiposSem = {}; horaSem = {};
+      var sm = semanasEntre(base, ref), t = tiposDe(sm, ref), h = horasDe(sm, ref), pts = 0;
+      lista.forEach(function(s){
+        var g = p.gente[s.id]; if (!g || g.grupo === 'no' || g.grupo === 'fijo') return;
+        if (real[s.id] && t[s.id] === real[s.id]) pts += 2;
+        if (h[s.id] != null && horaReal[s.id] === h[s.id]) pts++;
+      });
+      if (pts > puntos) { puntos = pts; mejor = d; }
+    }
+    base = new Date(base0.getFullYear(), base0.getMonth(), base0.getDate() - 7 * mejor);
+    semIni = semanasEntre(base, ini); tiposSem = {}; horaSem = {};
+    p.base = isoDe(base); guardarPlan(p);
+    avisos.push('La rotación sigue a la semana del ' + ref.getDate() + '/' + (ref.getMonth() + 1) + ', la última que está completa: cada uno pasa al turno siguiente al que hizo esa semana.');
+  })();
   dias.forEach(function(dia){
     /* La hora de cerrar: en invierno a las 3, en verano a la 1 */
     var CIERRE = (dia.est || curS) === 'invierno' ? 27*60 : 25*60;
