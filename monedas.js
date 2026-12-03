@@ -29,7 +29,7 @@ function euroDesde(pais){
 }
 var VALORES_EURO = [0.01,0.02,0.05,0.1,0.2,0.5,1,2];
 /* De colección (España y otros): 5 €, 10 €, 30 €, 40 €… */
-var VALORES_COLE = [5,10,12,20,25,30,40,50,100,200,400];
+var VALORES_COLE = [5,10,12,20,25,30,40,50,60,100,200,400];
 /* Billetes de euro */
 var VALORES_BILLETE = [5,10,20,50,100,200,500];
 function esBillete(p){ return p && p.tipo === "billete"; }
@@ -180,6 +180,7 @@ function pintar(){
   });
   var b = $("#bandeja");
   if (ambito === "conm") { b.innerHTML = conmHTML(nq); return; }
+  if (ambito === "cole") { b.innerHTML = '<p style="margin:0 0 16px;color:#cfe0d7">Euros de colección de España y Andorra, por años. Las que tienes en plata; las que faltan, en hueco. Toca una que falte para añadirla.</p>' + coleHTML(nq); return; }
   /* Las que faltan: todas juntas por país, con el hueco donde van */
   if (ambito === "faltan") { b.innerHTML = faltanHTML(nq); return; }
   if (!l.length && ambito === "repe" && !nq) { b.innerHTML = '<div class="vacio">No hay repetidas. Al poner una moneda, si sale el aviso de repetida, pulsa «Guardar en repetidas».</div>'; return; }
@@ -287,7 +288,7 @@ function faltanHTML(nq){
   var paisesEuro = EURO.slice().sort(function(a, c){ return a.localeCompare(c, "es"); });
   var html = paisesEuro.map(function(pa){
     var desde = euroDesde(pa); if (!desde) return "";
-    var r = conmDe(pa), n = 0;
+    var r = conmDe(pa), rc = coleDe(pa), n = 0;
     var mias = marcadas.filter(function(p){ return norm(p.pais) === norm(pa); });
     var filas = [];
     for (var y = hoy; y >= desde; y--) {
@@ -302,14 +303,21 @@ function faltanHTML(nq){
         if (k >= 0) { libres.splice(k, 1); return false; }
         return true;
       });
+      /* Y las de colección (la serie de plata de España) que no tienes */
+      var coleF = rc.cat.filter(function(e){ return !e.p && e.anio === an; }).filter(function(e){
+        var ew = palabras(e.tema), k = -1;
+        libres.forEach(function(p, i){ if (k < 0 && +p.valor === e.valor) k = i; });
+        if (k >= 0) { libres.splice(k, 1); return false; }
+        return true;
+      }).filter(function(e){ return pasa([pa, an, e.tema, e.valor + " €"].join(" ")); });
       mar = mar.filter(function(p){ return pasa([pa, an, p.notas, valorTxt(p), p.album, p.hoja ? "hoja " + p.hoja : ""].join(" ")); });
       cat = cat.filter(function(e){ return pasa([pa, an, e.c.tema, "2 €"].join(" ")); });
-      var cuantasY = mar.length + cat.length;
+      var cuantasY = mar.length + cat.length + coleF.length;
       n += cuantasY;
       if (nq && !cuantasY) continue;
       filas.push('<div class="anio"><b>' + an + '</b><div class="huecos">' +
         (cuantasY
-          ? mar.sort(function(x, z){ return (+x.valor || 0) - (+z.valor || 0); }).map(botonMarcada).join("") + cat.map(function(e){ return botonCatalogo(pa, e.c); }).join("")
+          ? mar.sort(function(x, z){ return (+x.valor || 0) - (+z.valor || 0); }).map(botonMarcada).join("") + cat.map(function(e){ return botonCatalogo(pa, e.c); }).join("") + coleF.map(function(e){ return botonColeFalta(pa, e); }).join("")
           : '<span style="color:#9fb8ac;font-size:14px;align-self:center">Nada que falte</span>') +
         '</div></div>');
     }
@@ -326,6 +334,99 @@ function faltanHTML(nq){
   if (mundo.length) html += porPaisHTML(mundo);
   if (!html) return '<div class="vacio">' + (nq ? "Nada aquí con esa búsqueda." : "No te falta ninguna.") + '</div>';
   return '<p style="margin:0 0 16px;color:#cfe0d7">Te faltan <b>' + total + '</b>. Cada país con todos sus años desde que tiene euros. Toca una para añadirla cuando la consigas.</p>' + html;
+}
+/* ── Euros de colección: la serie de plata de España que se compra a su
+   valor (12 € de 2002 a 2010, 20 € en 2010 y 2011, 30 € de 2012 a 2021,
+   40 € de 2022 a 2025 y 60 € desde 2026). De Andorra todavía no hay
+   catálogo: salen sus años con las que tienes. ── */
+var COLE_DESDE = {"España": 2002, "Andorra": 2014};
+var COLE_CAT = [
+  ["España",2002,12,"Presidencia española de la UE"],
+  ["España",2003,12,"XXV aniversario de la Constitución"],
+  ["España",2004,12,"V centenario de Isabel I de Castilla"],
+  ["España",2004,12,"Boda de Felipe y Letizia"],
+  ["España",2005,12,"IV centenario de El Quijote"],
+  ["España",2006,12,"V centenario de Cristóbal Colón"],
+  ["España",2007,12,"50 años del Tratado de Roma"],
+  ["España",2008,12,"Año Internacional del Planeta Tierra"],
+  ["España",2009,12,"X aniversario de la Unión Económica y Monetaria"],
+  ["España",2010,12,"Presidencia española de la UE"],
+  ["España",2010,20,"Campeones del Mundial de Sudáfrica"],
+  ["España",2011,20,"Centenario del Día de la Mujer (Clara Campoamor)"],
+  ["España",2012,30,"X aniversario del euro"],
+  ["España",2013,30,"75 años del Rey Juan Carlos"],
+  ["España",2014,30,"IV centenario de El Greco"],
+  ["España",2014,30,"Proclamación de Felipe VI"],
+  ["España",2015,30,"IV centenario de El Quijote (2ª parte)"],
+  ["España",2016,30,"IV centenario de la muerte de Cervantes"],
+  ["España",2017,30,"25 años del Tratado de la Unión Europea"],
+  ["España",2018,30,"50 años de Felipe VI"],
+  ["España",2018,30,"1300 años del Reino de Asturias"],
+  ["España",2019,30,"Bicentenario del Museo del Prado"],
+  ["España",2020,30,"Héroes anónimos (COVID-19)"],
+  ["España",2021,30,"Año Santo Xacobeo"],
+  ["España",2022,40,"V centenario de la Vuelta al Mundo"],
+  ["España",2023,40,"Mayoría de edad de la Princesa Leonor"],
+  ["España",2024,40,"X aniversario de la proclamación de Felipe VI"],
+  ["España",2025,40,"Crucero de instrucción Juan Sebastián de Elcano"],
+  ["España",2026,60,"Academia General del Aire y del Espacio"]
+];
+function esCole(p){ return p.ambito === "euro" && !esBillete(p) && +p.valor > 2; }
+/* Las del catálogo de un país, con la tuya puesta si la tienes: primero por
+   el tema, y las que no lo dicen van a la primera libre de su año y valor. */
+function coleDe(pais){
+  var cat = COLE_CAT.filter(function(c){ return norm(c[0]) === norm(pais); }).map(function(c){ return {anio: String(c[1]), valor: c[2], tema: c[3], p: null}; });
+  var mias = libro.piezas.filter(function(p){ return p.tengo !== false && esCole(p) && norm(p.pais) === norm(pais); });
+  var usadas = {};
+  mias.forEach(function(p){
+    var pw = palabras(p.notas), mejor = null, pm = 0;
+    cat.forEach(function(e){ if (e.p || e.anio !== String(p.anio) || e.valor !== +p.valor || !pw.length) return;
+      var ew = palabras(e.tema), n = pw.filter(function(w){ return ew.some(function(x){ return x === w || (w.length > 5 && x.indexOf(w.slice(0, 5)) === 0); }); }).length;
+      if (n > pm) { pm = n; mejor = e; } });
+    if (mejor) { mejor.p = p; usadas[p.id] = 1; }
+  });
+  mias.forEach(function(p){
+    if (usadas[p.id]) return;
+    var e = cat.filter(function(e){ return !e.p && e.anio === String(p.anio) && e.valor === +p.valor; })[0];
+    if (e) { e.p = p; usadas[p.id] = 1; }
+  });
+  return {cat: cat, otras: mias.filter(function(p){ return !usadas[p.id]; })};
+}
+function botonColeFalta(pa, e){
+  return '<button class="hueco" type="button" data-cole-falta="' + esc(pa) + '|' + esc(e.anio) + '|' + e.valor + '|' + esc(e.tema) + '" title="Falta: ' + esc(e.tema) + '">' +
+    '<span class="disco falta">' + e.valor + ' €</span><small>' + esc(e.tema) + '</small></button>';
+}
+function botonColeTengo(p, tema){
+  return '<button class="hueco" type="button" data-id="' + esc(p.id) + '" title="' + esc(tema || p.notas || "") + '">' +
+    '<span class="disco ' + metal(p) + '">' + esc(valorTxt(p)) + (cuantas(p) > 1 ? '<span class="x">×' + cuantas(p) + '</span>' : '') + '</span>' +
+    '<small>' + esc(tema || p.notas || valorTxt(p)) + '</small>' + (dondeCorto(p) ? '<small class="sitio">📍 ' + esc(dondeCorto(p)) + '</small>' : '') + '</button>';
+}
+function coleHTML(nq){
+  var hoy = new Date().getFullYear();
+  var pasa = function(t){ return !nq || norm(t).indexOf(nq) >= 0; };
+  return Object.keys(COLE_DESDE).map(function(pa){
+    var r = coleDe(pa), desde = COLE_DESDE[pa];
+    var tengo = r.cat.filter(function(e){ return e.p; }).length;
+    var filas = [];
+    for (var y = hoy; y >= desde; y--) {
+      var an = String(y);
+      var cat = r.cat.filter(function(e){ return e.anio === an && pasa([pa, an, e.tema, e.valor + " €", e.p ? "tengo" : "falta"].join(" ")); });
+      var otras = r.otras.filter(function(p){ return String(p.anio) === an && pasa([pa, an, p.notas, valorTxt(p), "tengo"].join(" ")); });
+      if (nq && !cat.length && !otras.length) continue;
+      var falta = cat.filter(function(e){ return !e.p; }).length;
+      filas.push('<div class="anio"><b>' + an + '</b><div class="huecos">' +
+        cat.map(function(e){ return e.p ? botonColeTengo(e.p, e.tema) : botonColeFalta(pa, e); }).join("") +
+        otras.map(function(p){ return botonColeTengo(p); }).join("") +
+        (!cat.length && !otras.length ? '<span style="color:#9fb8ac;font-size:14px;align-self:center">' + (r.cat.length ? 'Ninguna este año' : 'No tienes ninguna de este año') + '</span>' : '') +
+        '</div></div>');
+    }
+    var cab = r.cat.length
+      ? 'tienes ' + tengo + ' de ' + r.cat.length + ' · faltan ' + (r.cat.length - tengo) + (r.otras.length ? ' · y ' + r.otras.length + ' más' : '')
+      : (r.otras.length ? 'tienes ' + r.otras.length : 'ninguna todavía');
+    return '<div class="pais"><h3>' + esc(pa) + '<span>' + cab + '</span></h3>' +
+      (pa === "Andorra" && !r.cat.length ? '<p style="margin:0 0 12px;color:#cfe0d7;font-size:14px">De Andorra aún no está la lista de las que existen: salen las que vas poniendo, por años. Para añadir una, «Añadir una moneda», Euro, Andorra y el valor de colección.</p>' : '') +
+      filas.join("") + '</div>';
+  }).join("") || '<div class="vacio">Nada aquí con esa búsqueda.</div>';
 }
 var conmPais = libro.ajustes.conmPais || "España";
 function conmHTML(nq){
@@ -763,6 +864,8 @@ $("#bandeja").addEventListener("click", function(e){
   if (cp) { conmPais = libro.ajustes.conmPais = cp.dataset.cp; if (q) { q = ""; $("#busca").value = ""; } pintar(); return; }
   var fa = e.target.closest("[data-falta]");
   if (fa) { var x = fa.dataset.falta.split("|"); nueva({preset: {ambito: "euro", pais: x[0], anio: x[1], valor: 2, conmemorativa: true, notas: x[2]}}, "moneda"); return; }
+  var cf = e.target.closest("[data-cole-falta]");
+  if (cf) { var z = cf.dataset.coleFalta.split("|"); nueva({preset: {ambito: "euro", pais: z[0], anio: z[1], valor: +z[2], notas: z[3]}}, "moneda"); return; }
   var al = e.target.closest("#albumVista button");
   if (al) { libro.ajustes.albumVista = al.dataset.al; if (q) { q = ""; $("#busca").value = ""; } pintar(); window.scrollTo({top: $("#bandeja").getBoundingClientRect().top + scrollY - 80, behavior: "smooth"}); return; }
   var r = e.target.closest("#repeVista button");
@@ -792,6 +895,10 @@ $("#manoBtn").addEventListener("click", function(){ nueva(null, "moneda"); });
   if (tabs && !tabs.querySelector('[data-a="conm"]')) {
     var tc = document.createElement("button"); tc.dataset.a = "conm"; tc.setAttribute("aria-pressed", "false"); tc.textContent = "⭐ Conmemorativas";
     var r2 = tabs.querySelector('[data-a="album"]'); tabs.insertBefore(tc, r2 ? r2.nextSibling : null);
+  }
+  if (tabs && !tabs.querySelector('[data-a="cole"]')) {
+    var tk = document.createElement("button"); tk.dataset.a = "cole"; tk.setAttribute("aria-pressed", "false"); tk.textContent = "🥈 Colección";
+    var r3 = tabs.querySelector('[data-a="conm"]'); tabs.insertBefore(tk, r3 ? r3.nextSibling : null);
   }
   if (tabs && !tabs.querySelector('[data-a="faltan"]')) {
     var tf = document.createElement("button"); tf.dataset.a = "faltan"; tf.setAttribute("aria-pressed", "false"); tf.textContent = "❌ Faltan";
