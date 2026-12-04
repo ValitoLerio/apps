@@ -589,6 +589,7 @@ var APARTADOS=[
   {id:"dia",      nombre:"Día"},
   {id:"mes",      nombre:"Mes"},
   {id:"anio",     nombre:"Año"},
+  {id:"cuadrante", nombre:"Cuadrante"},
   {id:"comparar", nombre:"Comparar"},
   {id:"amarilla", nombre:"Caja amarilla"},
   {id:"tramos",   nombre:"Sin retirar"},
@@ -619,7 +620,7 @@ function pintar(){
   if(window.Sync && Sync.mostrarEstadoEn) Sync.mostrarEstadoEn(document.getElementById("sync-estado"));
 
   var main=document.getElementById("main");
-  ({dia:verDia, mes:verMes, anio:verAnio, comparar:verComparar, amarilla:verAmarilla,
+  ({dia:verDia, mes:verMes, anio:verAnio, cuadrante:verCuadrante, comparar:verComparar, amarilla:verAmarilla,
     tramos:verTramos, adelantos:verAdelantos, ajustes:verAjustes})[ui.vista](main);
 }
 
@@ -2942,6 +2943,131 @@ function verAnio(main){
     tr.addEventListener("click", function(){
       ui.mes=tr.getAttribute("data-mes"); ui.vista="mes"; pintar();
     });
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CUADRANTE: todos los totales, mes a mes y año a año, de un vistazo
+   ══════════════════════════════════════════════════════════════ */
+var CUAD_MEDIDAS=[
+  {k:"ventas",   n:"Ventas"},
+  {k:"visa",     n:"Visa"},
+  {k:"efectivo", n:"Efectivo"},
+  {k:"gastos",   n:"Pagos"},
+  {k:"neto",     n:"Tras pagos"},
+  {k:"sobrante", n:"Sobró amarilla"},
+  {k:"dias",     n:"Días"}
+];
+function verCuadrante(main){
+  var anios=aniosConDatos();
+  if(!anios.length){
+    main.innerHTML=cabecera("Cuadrante","Todavía no hay días anotados.");
+    return;
+  }
+  var mide=ui.cuadMide||"ventas";
+  var medida=CUAD_MEDIDAS.filter(function(m){ return m.k===mide; })[0]||CUAD_MEDIDAS[0];
+  function fmt(v,k){ return k==="dias" ? (v?num(v):"—") : (v?eur(v):"—"); }
+
+  /* Todas las sumas de una vez: por mes y por año. */
+  var porAnio={}, porMes={};
+  anios.forEach(function(a){
+    porAnio[a]=sumaCuentas(diasDe(a));
+    for(var m=1;m<=12;m++){ var ym=a+"-"+p2(m); porMes[ym]=sumaCuentas(diasDe(ym)); }
+  });
+  var todo=sumaCuentas((libro.dias||[]).filter(function(d){ return d.fecha; }));
+
+  /* ── 1. Por años ── */
+  var cols=[["dias","Días"],["visa","Visa"],["efectivo","Efectivo"],["ventas","Ventas"],
+            ["gastos","Pagos"],["neto","Tras pagos"],["sobrante","Sobró"]];
+  function celdasFila(t, fuerte){
+    return cols.map(function(c){
+      var v=fmt(t[c[0]],c[0]);
+      return '<td class="num"'+(c[0]==="gastos"&&t.gastos?' style="color:var(--malo)"':"")+'>'+
+             (c[0]==="ventas"||fuerte?"<strong>"+v+"</strong>":v)+"</td>";
+    }).join("")+
+    '<td class="num">'+(t.dias?eur(r2(t.ventas/t.dias)):"—")+"</td>";
+  }
+  var cabCols='<th>Año</th>'+cols.map(function(c){ return '<th class="num">'+c[1]+"</th>"; }).join("")+
+              '<th class="num">Media/día</th>';
+  var tablaAnios=
+    '<table><thead><tr>'+cabCols+'</tr></thead><tbody>'+
+    anios.slice().reverse().map(function(a){
+      return '<tr style="cursor:pointer" data-anio="'+a+'"><td><strong>'+a+"</strong></td>"+celdasFila(porAnio[a])+"</tr>";
+    }).join("")+
+    '</tbody>'+(anios.length>1?'<tfoot><tr><td>Todos</td>'+celdasFila(todo,true)+'</tr></tfoot>':"")+'</table>';
+
+  /* ── 2. Meses × años de la cifra elegida ── */
+  var mejor={};
+  anios.forEach(function(a){
+    var top=null;
+    for(var m=1;m<=12;m++){ var v=porMes[a+"-"+p2(m)][mide]; if(v && (top==null||v>top)) top=v; }
+    mejor[a]=top;
+  });
+  var matriz=
+    '<table><thead><tr><th>Mes</th>'+
+      anios.map(function(a){ return '<th class="num">'+a+"</th>"; }).join("")+
+    '</tr></thead><tbody>'+
+    MESES.map(function(nom,i){
+      return "<tr><td><strong>"+nom+"</strong></td>"+
+        anios.map(function(a){
+          var ym=a+"-"+p2(i+1), t=porMes[ym], v=t[mide];
+          if(!t.dias) return '<td class="num" style="color:var(--muted)">—</td>';
+          var top=(esMejor(v,mejor[a]));
+          return '<td class="num" style="cursor:pointer'+(top?';color:var(--acento);font-weight:700':"")+
+                 '" data-mes="'+ym+'" title="'+esc(nombreMes(ym))+(top?" · el mejor del año":"")+'">'+fmt(v,mide)+"</td>";
+        }).join("")+"</tr>";
+    }).join("")+
+    '</tbody><tfoot><tr><td>Total año</td>'+
+      anios.map(function(a){ return '<td class="num">'+fmt(porAnio[a][mide],mide)+"</td>"; }).join("")+
+    '</tr><tr><td>Media por mes</td>'+
+      anios.map(function(a){
+        var n=0; for(var m=1;m<=12;m++){ if(porMes[a+"-"+p2(m)].dias) n++; }
+        return '<td class="num">'+(n?fmt(r2(porAnio[a][mide]/n),mide):"—")+"</td>";
+      }).join("")+
+    '</tr></tfoot></table>';
+  function esMejor(v,top){ return mide!=="gastos" && mide!=="dias" && top!=null && v===top; }
+
+  /* ── 3. Todo junto: cada mes con todas sus cifras ── */
+  var detalle=
+    '<table><thead><tr><th>Mes</th>'+cols.map(function(c){ return '<th class="num">'+c[1]+"</th>"; }).join("")+
+    '<th class="num">Media/día</th></tr></thead><tbody>'+
+    anios.slice().reverse().map(function(a){
+      var filas='<tr><td colspan="'+(cols.length+2)+'" style="font-family:var(--titulo);font-size:15px;font-weight:600;padding-top:14px">'+a+"</td></tr>";
+      for(var m=1;m<=12;m++){
+        var ym=a+"-"+p2(m), t=porMes[ym];
+        if(!t.dias) continue;
+        filas+='<tr style="cursor:pointer" data-mes="'+ym+'"><td>'+MESES[m-1]+"</td>"+celdasFila(t)+"</tr>";
+      }
+      return filas+'<tr style="background:var(--acento-suave)"><td><strong>Total '+a+"</strong></td>"+
+             celdasFila(porAnio[a],true)+"</tr>";
+    }).join("")+
+    '</tbody></table>';
+
+  main.innerHTML=
+    cabecera("Cuadrante",
+      "Todos los totales juntos, mes a mes y por años. Pulsa un mes o un año para abrirlo.")+
+    '<div class="tarjeta" style="margin-bottom:18px"><div class="tarjeta-cab"><h2>Por años</h2>'+
+      '<span class="pista">'+plural(todo.dias,"día anotado","días anotados")+'</span></div>'+
+      '<div class="tabla-caja" id="cuadAnios">'+tablaAnios+'</div></div>'+
+    '<div class="tarjeta" style="margin-bottom:18px"><div class="tarjeta-cab"><h2>Mes a mes: '+esc(medida.n)+'</h2>'+
+      '<div class="chips">'+CUAD_MEDIDAS.map(function(m){
+        return '<button class="chip" data-mide="'+m.k+'" aria-pressed="'+(m.k===mide)+'">'+m.n+"</button>";
+      }).join("")+'</div></div>'+
+      '<div class="tabla-caja" id="cuadMatriz">'+matriz+'</div></div>'+
+    '<div class="tarjeta"><div class="tarjeta-cab"><h2>Todo junto</h2>'+
+      '<span class="pista">Cada mes con todas sus cifras y el total de cada año</span></div>'+
+      '<div class="tabla-caja" id="cuadDetalle">'+detalle+'</div></div>';
+
+  main.querySelectorAll("[data-mide]").forEach(function(b){
+    b.addEventListener("click", function(){ ui.cuadMide=b.getAttribute("data-mide"); pintar(); });
+  });
+  main.querySelectorAll("[data-mes]").forEach(function(e){
+    e.addEventListener("click", function(){
+      ui.mes=e.getAttribute("data-mes"); ui.dia=ui.mes+"-01"; ui.vista="mes"; pintar();
+    });
+  });
+  main.querySelectorAll("[data-anio]").forEach(function(e){
+    e.addEventListener("click", function(){ ui.anio=e.getAttribute("data-anio"); ui.vista="anio"; pintar(); });
   });
 }
 
