@@ -4012,6 +4012,7 @@ function planAprender(sid){
 /* Las reglas de cada persona, con lo que falte puesto por defecto. */
 function planPersonas(p){
   var lista = visibleStaff(), cuenta = {enc:0, cam:0};
+  petPlanRef = p;
   /* Lo que hizo cada uno la semana de antes de empezar: si entraba
      temprano, a mediodía o por la tarde. */
   var d0 = planDiasDesde()[0], ini0 = new Date(d0.y, d0.m, d0.d);
@@ -4097,6 +4098,19 @@ function planPersonas(p){
       FEST_DICHOS.forEach(function(f){ if (f[0].test(s.name) && p.gente[s.id]) p.gente[s.id].fest = f[1]; });
     });
     p._fest = 1;
+  }
+  /* Lo que dijo Lito: Martín no cierra nunca, salvo para cubrir la
+     fiesta de Valeriano o de Luis (una sola vez: luego se cambia en
+     «Más» → Peticiones). */
+  if ((p._martinCierra || 0) < 1) {
+    var idDe = function(re){ var x = lista.filter(function(s){ return re.test(s.name); })[0]; return x ? x.id : null; };
+    var mId = idDe(/^mart[ií]n/i), salvo = [idDe(/^valeriano/i), idDe(/^luis/i)].filter(Boolean);
+    if (mId && p.gente[mId]) {
+      var gm = p.gente[mId];
+      gm.pet = (gm.pet || []).filter(function(x){ return !(x.t === 'noCierra' && (x.cu || 'siempre') === 'siempre'); });
+      gm.pet.push({t:'noCierra', cu:'siempre', salvo:salvo, nota:'solo cierra en la fiesta de Valeriano o Luis'});
+      p._martinCierra = 1;
+    }
   }
   // Arranque escalonado: que no empiecen todos en el mismo turno
   var encs = lista.filter(function(s){ var g = p.gente[s.id]; return !g._puesto && (g.grupo === 'enc' || g.grupo === 'enccoc'); });
@@ -5441,9 +5455,23 @@ var PET_TIPOS = {
   noCoincide:'No coincide con', coincide:'Coincide con'
 };
 var PET_CUANDO = {siempre:'Siempre', dia:'Un día', semana:'Esa semana', rango:'Entre fechas'};
+/* «No cierra, salvo si libra…»: ese día sí puede cerrar si alguno de
+   los de la lista libra (su fiesta). Se mira lo puesto en el horario y,
+   si aún no hay nada, su día de fiesta de la ventana. */
+var petPlanRef = null;
+function petSalvoLibra(ids, fecha){
+  var dia = {y:fecha.getFullYear(), m:fecha.getMonth(), d:fecha.getDate()};
+  return ids.some(function(id){
+    var c = gcAt(id, dia);
+    if (c && c.estado) return c.estado === 'festivo' || c.estado === 'libre';
+    var g = petPlanRef && petPlanRef.gente && petPlanRef.gente[id];
+    return !!(g && g.fest != null && g.fest !== '' && +g.fest === fecha.getDay());
+  });
+}
 function petActivas(g, fecha){
   return (g && g.pet || []).filter(function(x){
     if (!x || !x.t) return false;
+    if (x.t === 'noCierra' && x.salvo && x.salvo.length && petSalvoLibra(x.salvo, fecha)) return false;
     if (x.cu === 'siempre' || !x.cu) return true;
     if (!x.d1) return false;
     var d1 = deIso(x.d1);
@@ -5470,6 +5498,7 @@ function petTexto(x){
   var t = x.t === 'libre' ? 'Libra' : x.t === 'trabaja' ? 'No libra' : (PET_TIPOS[x.t] || x.t);
   if (x.t === 'desde' || x.t === 'hasta') t += ' ' + (x.h || '?');
   if (x.t === 'noCoincide' || x.t === 'coincide') t += ' ' + nombrePet(x.con);
+  if (x.t === 'noCierra' && x.salvo && x.salvo.length) t += ' (salvo si libra ' + x.salvo.map(nombrePet).join(' o ') + ')';
   var c = x.cu === 'dia' ? ' el ' + petFecha(x.d1) :
           x.cu === 'semana' ? ' la semana del ' + petFecha(isoDe(lunesDe(deIso(x.d1 || isoDe(new Date()))))) :
           x.cu === 'rango' ? ' del ' + petFecha(x.d1) + ' al ' + petFecha(x.d2 || x.d1) : ' siempre';
@@ -5493,6 +5522,9 @@ function planPetFila(sid, x, i, inp){
     '<select data-p="t" onchange="planPetVer(this)" style="' + inp + ';width:auto">' + tipos + '</select>' +
     '<input type="time" step="900" data-p="h" value="' + esc(x.h || '') + '" style="' + inp + ';width:92px' + (conHora ? '' : ';display:none') + '">' +
     '<select data-p="con" style="' + inp + ';width:auto' + (conQuien ? '' : ';display:none') + '">' + gente + '</select>' +
+    '<span data-p="salvo" style="font-size:.72rem;color:var(--text2);display:' + (x.t === 'noCierra' ? 'inline-flex' : 'none') + ';gap:6px;flex-wrap:wrap;align-items:center">salvo si libra: ' +
+      visibleStaff().filter(function(s){ return s.id !== sid; }).map(function(s){
+        return '<label style="white-space:nowrap"><input type="checkbox" value="' + s.id + '"' + ((x.salvo || []).indexOf(s.id) >= 0 ? ' checked' : '') + '> ' + esc(s.name) + '</label>'; }).join('') + '</span>' +
     '<select data-p="cu" onchange="planPetVer(this)" style="' + inp + ';width:auto">' + cuando + '</select>' +
     '<input type="date" data-p="d1" value="' + esc(x.d1 || '') + '" style="' + inp + ';width:auto' + (cu === 'siempre' ? ';display:none' : '') + '">' +
     '<span data-p="a" style="font-size:.72rem;color:var(--text2)' + (cu === 'rango' ? '' : ';display:none') + '">al</span>' +
@@ -5507,6 +5539,7 @@ function planPetVer(el){
   var ver = function(k, si){ var e = r.querySelector('[data-p="' + k + '"]'); if (e) e.style.display = si ? '' : 'none'; };
   ver('h', t === 'desde' || t === 'hasta');
   ver('con', t === 'noCoincide' || t === 'coincide');
+  var sv = r.querySelector('[data-p="salvo"]'); if (sv) sv.style.display = t === 'noCierra' ? 'inline-flex' : 'none';
   ver('d1', cu !== 'siempre'); ver('a', cu === 'rango'); ver('d2', cu === 'rango');
   /* «Libra» casi siempre es para un día: se le pone ese por defecto */
   if (el.dataset.p === 't' && t === 'libre' && cu === 'siempre') { r.querySelector('[data-p="cu"]').value = 'dia'; ver('d1', true); }
@@ -5535,6 +5568,10 @@ function petLeer(tr){
     if (x.t === 'desde' || x.t === 'hasta') { x.h = v('h'); if (!x.h) return; }
     if (x.t === 'noCoincide' || x.t === 'coincide') { x.con = v('con'); if (!x.con) return; }
     if (x.cu !== 'siempre') { x.d1 = v('d1'); if (!x.d1) return; }
+    if (x.t === 'noCierra') {
+      var sv = [].map.call(r.querySelectorAll('[data-p="salvo"] input:checked'), function(e){ return e.value; });
+      if (sv.length) x.salvo = sv;
+    }
     if (x.cu === 'rango') x.d2 = v('d2') || x.d1;
     if (v('nota').trim()) x.nota = v('nota').trim();
     out.push(x);
