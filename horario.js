@@ -5042,6 +5042,8 @@ function pintarPlan(){
         '<select onchange="planCambiarHasta(this.value)" style="' + inp + '">' + o + '</select></label>';
     })()) +
 
+    '<div style="' + tit + '">Reglas y excepciones</div>' +
+    planReglasHtml(p, lista, inp) +
     '<div style="' + tit + '">Personas</div>' +
     planPetResumen(p, lista, dias) +
     /* Cuál es la «1ª semana»: la elige el usuario, y desde ahí rota. */
@@ -5594,6 +5596,58 @@ function planPetResumen(p, lista, dias){
   if (!l.length) return '';
   return '<div style="font-size:.74rem;color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;margin-bottom:8px;line-height:1.55">' +
     '<span style="color:var(--gold2);font-weight:700">Peticiones en estas fechas</span><br>' + l.join('<br>') + '</div>';
+}
+
+/* ── Reglas y excepciones, todas juntas ─────────────────────────── */
+/* Para poner casos como «Martín no cierra, salvo en la fiesta de
+   Valeriano o Luis» sin ir persona por persona. Se guardan como
+   peticiones de esa persona (las mismas que en «Más»). */
+var planReglaAbierta = false;
+function planReglasHtml(p, lista, inp){
+  var l = [];
+  lista.forEach(function(s){
+    var g = p.gente[s.id];
+    (g && g.pet || []).forEach(function(x, i){
+      if (petPasada(x)) return;
+      l.push('<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--border)">' +
+        '<span style="flex:1"><b style="color:' + RCOL[s.role] + '">' + esc(s.name) + '</b>: ' + esc(petTexto(x)) + '</span>' +
+        '<button type="button" class="bs" title="Quitar" style="padding:2px 8px;color:#e87c6f;border-color:#e87c6f" onclick="planReglaQuitar(\'' + s.id + '\',' + i + ')">✕</button></div>');
+    });
+  });
+  var gente = lista.filter(function(s){ var g = p.gente[s.id]; return !(g && g.grupo === 'no'); }).map(function(s){
+    return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
+  var fila = planPetFila('', {t:'noCierra', cu:'siempre'}, 0, inp).replace(/<button type="button" class="bs" title="Quitar"[^]*?<\/button>/, '');
+  return '<div style="font-size:.74rem;color:var(--text2);line-height:1.55">' +
+    (l.length ? l.join('') : '<i>No hay ninguna puesta.</i>') + '</div>' +
+    '<button type="button" class="bs" style="margin-top:8px;padding:5px 12px;font-size:.78rem;color:var(--gold2);border-color:var(--gold)" onclick="planReglaVer()">' + (planReglaAbierta ? '✕ Cancelar' : '+ Nueva regla / excepción') + '</button>' +
+    '<div id="plan-regla" style="margin-top:6px;padding:8px;border:1px solid var(--gold);border-radius:8px' + (planReglaAbierta ? '' : ';display:none') + '">' +
+      '<div style="font-size:.72rem;color:var(--text2);margin-bottom:4px">Quién, qué no hace (o qué pide), salvo cuándo y desde cuándo.</div>' +
+      '<label style="font-size:.78rem;color:var(--text2)">Quién <select data-regla="quien" style="' + inp + ';width:auto">' + gente + '</select></label>' +
+      fila +
+      '<button type="button" class="bs" style="margin-top:8px;padding:5px 14px;font-size:.78rem;background:var(--gold);color:var(--bg);border-color:var(--gold)" onclick="planReglaAnadir()">Añadir</button>' +
+    '</div>';
+}
+function planReglaVer(){ guardarPlan(leerPlanDeLaVentana()); planReglaAbierta = !planReglaAbierta; pintarPlan(); }
+function planReglaAnadir(){
+  var caja = document.getElementById('plan-regla'); if (!caja) return;
+  var sid = caja.querySelector('[data-regla="quien"]').value;
+  var x = petLeer(caja)[0];
+  if (!sid || !x) { alert('Falta algo por rellenar (fecha, hora o persona).'); return; }
+  if (x.salvo) x.salvo = x.salvo.filter(function(id){ return id !== sid; });
+  if (x.salvo && !x.salvo.length) delete x.salvo;
+  var p = leerPlanDeLaVentana();
+  p.gente[sid] = p.gente[sid] || {};
+  p.gente[sid].pet = (p.gente[sid].pet || []).concat([x]);
+  guardarPlan(p);
+  planReglaAbierta = false;
+  pintarPlan();
+}
+function planReglaQuitar(sid, i){
+  var p = leerPlanDeLaVentana();
+  var g = p.gente[sid]; if (!g || !g.pet) return;
+  g.pet.splice(i, 1);
+  guardarPlan(p);
+  pintarPlan();
 }
 
 /* ── Más opciones de cada persona y reglas de equipo ─────────────── */
