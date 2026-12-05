@@ -5454,8 +5454,11 @@ var PET_TIPOS = {
   libre:'Libra ese día', trabaja:'No libra ese día', noAbre:'No abre', noCierra:'No cierra',
   noMan:'No de mañana', noMed:'No de mediodía', noNoc:'No de noche',
   desde:'No entra antes de las', hasta:'Sale como tarde a las',
-  noCoincide:'No coincide con', coincide:'Coincide con'
+  entra:'Entra a las', noEntra:'No entra a las',
+  noCoincide:'No coincide con', coincide:'Coincide con',
+  otra:'Otra (solo nota)'
 };
+function petConHora(t){ return t === 'desde' || t === 'hasta' || t === 'entra' || t === 'noEntra'; }
 var PET_CUANDO = {siempre:'Siempre', dia:'Un día', semana:'Esa semana', rango:'Entre fechas'};
 /* «No cierra, salvo si libra…»: ese día sí puede cerrar si alguno de
    los de la lista libra (su fiesta). Se mira lo puesto en el horario y,
@@ -5474,6 +5477,7 @@ function petActivas(g, fecha){
   return (g && g.pet || []).filter(function(x){
     if (!x || !x.t) return false;
     if (x.t === 'noCierra' && x.salvo && x.salvo.length && petSalvoLibra(x.salvo, fecha)) return false;
+    if (x.dow != null && x.dow !== '' && +x.dow !== fecha.getDay()) return false;   /* solo ese día de la semana */
     if (x.cu === 'siempre' || !x.cu) return true;
     if (!x.d1) return false;
     var d1 = deIso(x.d1);
@@ -5492,18 +5496,22 @@ function petDeja(x, t, E, CIERRE){
   if (x.t === 'noMed')    return cat !== 'med';
   if (x.t === 'noNoc')    return cat !== 'noc';
   if (x.t === 'desde' && x.h) { var m = aMin(x.h); if (m < 7*60) m += 1440; return t.a >= m; }
+  if (x.t === 'entra' && x.h) { var m3 = aMin(x.h); if (m3 < 7*60) m3 += 1440; return t.a === m3; }
+  if (x.t === 'noEntra' && x.h) { var m4 = aMin(x.h); if (m4 < 7*60) m4 += 1440; return t.a !== m4; }
   if (x.t === 'hasta' && x.h) { var m2 = aMin(x.h); if (m2 < 7*60) m2 += 1440; return t.b <= m2; }
   return true;
 }
 function petFecha(iso){ if (!iso) return '?'; var d = deIso(iso); return d.getDate() + '/' + (d.getMonth() + 1); }
 function petTexto(x){
   var t = x.t === 'libre' ? 'Libra' : x.t === 'trabaja' ? 'No libra' : (PET_TIPOS[x.t] || x.t);
-  if (x.t === 'desde' || x.t === 'hasta') t += ' ' + (x.h || '?');
+  if (petConHora(x.t)) t += ' ' + (x.h || '?');
+  if (x.t === 'otra') t = 'Nota';
   if (x.t === 'noCoincide' || x.t === 'coincide') t += ' ' + nombrePet(x.con);
   if (x.t === 'noCierra' && x.salvo && x.salvo.length) t += ' (salvo si libra ' + x.salvo.map(nombrePet).join(' o ') + ')';
   var c = x.cu === 'dia' ? ' el ' + petFecha(x.d1) :
           x.cu === 'semana' ? ' la semana del ' + petFecha(isoDe(lunesDe(deIso(x.d1 || isoDe(new Date()))))) :
           x.cu === 'rango' ? ' del ' + petFecha(x.d1) + ' al ' + petFecha(x.d2 || x.d1) : ' siempre';
+  if (x.dow != null && x.dow !== '') c = ' los ' + ['domingos','lunes','martes','miércoles','jueves','viernes','sábados'][+x.dow] + (x.cu === 'siempre' || !x.cu ? '' : ',' + c);
   return t + c + (x.nota ? ' (' + x.nota + ')' : '');
 }
 function nombrePet(id){ var x = personaDe(id); return x ? x.name : '?'; }
@@ -5518,7 +5526,7 @@ function planPetFila(sid, x, i, inp){
   var cuando = Object.keys(PET_CUANDO).map(function(k){ return '<option value="' + k + '"' + ((x.cu || 'siempre') === k ? ' selected' : '') + '>' + PET_CUANDO[k] + '</option>'; }).join('');
   var gente = visibleStaff().filter(function(s){ return s.id !== sid; }).map(function(s){
     return '<option value="' + s.id + '"' + (x.con === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
-  var conHora = x.t === 'desde' || x.t === 'hasta', conQuien = x.t === 'noCoincide' || x.t === 'coincide';
+  var conHora = petConHora(x.t), conQuien = x.t === 'noCoincide' || x.t === 'coincide';
   var cu = x.cu || 'siempre';
   return '<div data-pet="' + i + '" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px;padding:5px;border-radius:6px;border:1px solid var(--border)' + (petPasada(x) ? ';opacity:.5' : '') + '">' +
     '<select data-p="t" onchange="planPetVer(this)" style="' + inp + ';width:auto">' + tipos + '</select>' +
@@ -5527,6 +5535,8 @@ function planPetFila(sid, x, i, inp){
     '<span data-p="salvo" style="font-size:.72rem;color:var(--text2);display:' + (x.t === 'noCierra' ? 'inline-flex' : 'none') + ';gap:6px;flex-wrap:wrap;align-items:center">salvo si libra: ' +
       visibleStaff().filter(function(s){ return s.id !== sid; }).map(function(s){
         return '<label style="white-space:nowrap"><input type="checkbox" value="' + s.id + '"' + ((x.salvo || []).indexOf(s.id) >= 0 ? ' checked' : '') + '> ' + esc(s.name) + '</label>'; }).join('') + '</span>' +
+    '<select data-p="dow" title="Solo ese día de la semana" style="' + inp + ';width:auto"><option value="">cualquier día</option>' +
+      [1,2,3,4,5,6,0].map(function(i){ return '<option value="' + i + '"' + (x.dow != null && x.dow !== '' && +x.dow === i ? ' selected' : '') + '>los ' + ['domingos','lunes','martes','miércoles','jueves','viernes','sábados'][i] + '</option>'; }).join('') + '</select>' +
     '<select data-p="cu" onchange="planPetVer(this)" style="' + inp + ';width:auto">' + cuando + '</select>' +
     '<input type="date" data-p="d1" value="' + esc(x.d1 || '') + '" style="' + inp + ';width:auto' + (cu === 'siempre' ? ';display:none' : '') + '">' +
     '<span data-p="a" style="font-size:.72rem;color:var(--text2)' + (cu === 'rango' ? '' : ';display:none') + '">al</span>' +
@@ -5539,7 +5549,7 @@ function planPetVer(el){
   var r = el.closest('[data-pet]'); if (!r) return;
   var t = r.querySelector('[data-p="t"]').value, cu = r.querySelector('[data-p="cu"]').value;
   var ver = function(k, si){ var e = r.querySelector('[data-p="' + k + '"]'); if (e) e.style.display = si ? '' : 'none'; };
-  ver('h', t === 'desde' || t === 'hasta');
+  ver('h', petConHora(t));
   ver('con', t === 'noCoincide' || t === 'coincide');
   var sv = r.querySelector('[data-p="salvo"]'); if (sv) sv.style.display = t === 'noCierra' ? 'inline-flex' : 'none';
   ver('d1', cu !== 'siempre'); ver('a', cu === 'rango'); ver('d2', cu === 'rango');
@@ -5567,7 +5577,9 @@ function petLeer(tr){
   tr.querySelectorAll('[data-pet]').forEach(function(r){
     var v = function(k){ var e = r.querySelector('[data-p="' + k + '"]'); return e ? e.value : ''; };
     var x = {t:v('t'), cu:v('cu')};
-    if (x.t === 'desde' || x.t === 'hasta') { x.h = v('h'); if (!x.h) return; }
+    if (petConHora(x.t)) { x.h = v('h'); if (!x.h) return; }
+    if (v('dow') !== '') x.dow = +v('dow');
+    if (x.t === 'otra' && !v('nota').trim()) return;
     if (x.t === 'noCoincide' || x.t === 'coincide') { x.con = v('con'); if (!x.con) return; }
     if (x.cu !== 'siempre') { x.d1 = v('d1'); if (!x.d1) return; }
     if (x.t === 'noCierra') {
@@ -5722,12 +5734,97 @@ function pintarPeticiones(){
     '<div style="font-size:.8rem;color:var(--text2);line-height:1.5">Lo que pide cada uno, para un día, una semana, unas fechas o siempre. Se tiene en cuenta al hacer el horario y al revisarlo.</div>' +
     '<div style="' + tit + '">Nueva petición</div>' +
     '<div id="pet-nueva" style="padding:8px;border:1px solid var(--gold);border-radius:8px">' +
+      '<div style="font-size:.74rem;color:var(--text2);margin-bottom:4px">Escríbela como la dirías, por ejemplo: <i>Martín entra a las 9</i>, <i>Tamara no entra a las 7 esta semana</i>, <i>Melo no de noche</i>, <i>Cris no libra el 24/12</i>, <i>José sale a las 17 el viernes por el médico</i>.</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="pet-texto" type="text" placeholder="Escribe la petición…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();petEntender()}" style="' + inp + ';flex:1">' +
+        '<button type="button" class="bs" style="padding:5px 12px;font-size:.78rem" onclick="petEntender()">Entender</button></div>' +
+      '<div id="pet-aviso" style="font-size:.74rem;color:var(--text2);margin-bottom:6px"></div>' +
       '<label style="font-size:.8rem;color:var(--text2)">Quién <select data-regla="quien" style="' + inp + ';width:auto">' + gente + '</select></label>' +
       fila +
       '<button type="button" class="bs" style="margin-top:8px;padding:6px 16px;font-size:.8rem;background:var(--gold);color:var(--bg);border-color:var(--gold)" onclick="petVAnadir()">Añadir</button>' +
     '</div>' +
     '<div style="' + tit + '">Puestas</div>' +
     '<div style="font-size:.78rem;color:var(--text2);line-height:1.55">' + (l.length ? l.join('') : '<i>No hay ninguna.</i>') + '</div>';
+}
+/* ── Escribirla como se diga ──────────────────────────────────────
+   «Martín entra a las 9», «Tamara no entra a las 7», «Melo no de noche»,
+   «Cris no libra el 24/12», «José libra los lunes», «Luis sale a las 17
+   esta semana», «Jazmín no coincide con Melo»... Se entiende y se rellena
+   el formulario de abajo para que se vea antes de añadirla. Lo que no se
+   entiende se queda como nota. */
+function petNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function petInterpretar(texto){
+  var t = ' ' + petNorm(texto).replace(/[,;]/g, ' ') + ' ';
+  var gente = visibleStaff();
+  var nom = function(s){ return petNorm(s.name).split(/\s+/)[0]; };
+  var nombrados = gente.filter(function(s){ var n = nom(s); return n.length > 1 && new RegExp('\\b' + n + '\\b').test(t); });
+  nombrados.sort(function(a, b){ return t.indexOf(' ' + nom(a)) - t.indexOf(' ' + nom(b)); });
+  var x = {cu:'siempre'}, quien = nombrados[0] ? nombrados[0].id : '';
+  var otros = nombrados.slice(1).map(function(s){ return s.id; });
+  /* hora */
+  var mh = t.match(/(?:a las|a la|las|desde|hasta|antes de|despues de|partir de)\s+(\d{1,2})(?:[:.h](\d{2}))?/) || t.match(/\b(\d{1,2})[:h](\d{2})\b/);
+  var hora = mh ? ((+mh[1] < 10 ? '0' : '') + (+mh[1]) + ':' + (mh[2] || '00')) : '';
+  var no = /\b(no|nunca|ni)\b/.test(t);
+  /* qué */
+  if (/cierr/.test(t) && no) x.t = 'noCierra';
+  else if (/\babr/.test(t) && no) x.t = 'noAbre';
+  else if (/(libr|fiesta|descans|festivo)/.test(t)) x.t = no ? 'trabaja' : 'libre';
+  else if (/coincid|junto|con /.test(t) && otros.length) { x.t = (no || /separad/.test(t)) ? 'noCoincide' : 'coincide'; x.con = otros[0]; }
+  else if (no && /(noche|tarde|cierre)/.test(t) && !hora) x.t = 'noNoc';
+  else if (no && /mediodia/.test(t) && !hora) x.t = 'noMed';
+  else if (no && /(manana|temprano)/.test(t) && !hora && !/pasado manana/.test(t)) x.t = 'noMan';
+  else if (hora && /(antes de|desde|a partir|despues de)/.test(t)) x.t = 'desde';
+  else if (hora && /(sale|salga|salir|hasta|termina|acaba|se va|irse)/.test(t)) x.t = 'hasta';
+  else if (hora && /entr|empiez|venga|viene/.test(t)) x.t = no ? 'noEntra' : 'entra';
+  else if (hora) x.t = no ? 'noEntra' : 'entra';
+  else { x.t = 'otra'; }
+  if (x.t === 'noCierra' && otros.length && /(salvo|menos|excepto|cuando)/.test(t)) x.salvo = otros;
+  if (petConHora(x.t)) x.h = hora;
+  /* cuándo */
+  var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  var dias = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
+  var fechas = [];
+  var re = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g, m;
+  while ((m = re.exec(t))) {
+    var y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : hoy.getFullYear();
+    var f = new Date(y, +m[2] - 1, +m[1]);
+    if (!m[3] && f < hoy) f = new Date(y + 1, +m[2] - 1, +m[1]);
+    fechas.push(isoDe(f));
+  }
+  var md = t.match(/\blos (domingo|lunes|martes|miercoles|jueves|viernes|sabado)s?\b/) || t.match(/\btodos los (domingo|lunes|martes|miercoles|jueves|viernes|sabado)s?\b/);
+  var m1 = t.match(/\b(?:el|este|el proximo|el que viene) (domingo|lunes|martes|miercoles|jueves|viernes|sabado)\b/);
+  if (md) x.dow = dias.indexOf(md[1]);
+  if (fechas.length >= 2) { x.cu = 'rango'; x.d1 = fechas[0]; x.d2 = fechas[1]; }
+  else if (fechas.length === 1) { x.cu = 'dia'; x.d1 = fechas[0]; }
+  else if (/semana que viene|proxima semana|siguiente semana/.test(t)) { x.cu = 'semana'; x.d1 = isoDe(new Date(hoy.getTime() + 7 * 86400000)); }
+  else if (/esta semana/.test(t)) { x.cu = 'semana'; x.d1 = isoDe(hoy); }
+  else if (/pasado manana/.test(t)) { x.cu = 'dia'; x.d1 = isoDe(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 2)); }
+  else if (/\bmanana\b/.test(t) && !/(de|por la) manana/.test(t)) { x.cu = 'dia'; x.d1 = isoDe(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)); }
+  else if (/\bhoy\b/.test(t)) { x.cu = 'dia'; x.d1 = isoDe(hoy); }
+  else if (m1 && !md) {
+    var k = dias.indexOf(m1[1]), f2 = new Date(hoy); f2.setDate(f2.getDate() + ((k - f2.getDay() + 7) % 7 || 7));
+    x.cu = 'dia'; x.d1 = isoDe(f2);
+  }
+  /* «Libra» sin fecha ni día de la semana: no puede ser siempre */
+  if ((x.t === 'libre') && x.cu === 'siempre' && x.dow == null) { x.cu = 'dia'; x.d1 = isoDe(hoy); }
+  if (x.t === 'otra' || /(medico|motivo|porque|por el|por la)/.test(t)) x.nota = String(texto).trim();
+  return {quien:quien, x:x};
+}
+function petEntender(){
+  var caja = document.getElementById('pet-nueva'); if (!caja) return;
+  var txt = document.getElementById('pet-texto').value.trim(); if (!txt) return;
+  var r = petInterpretar(txt), x = r.x;
+  var poner = function(k, v){ var e = caja.querySelector('[data-p="' + k + '"]'); if (e) e.value = v == null ? '' : v; };
+  if (r.quien) caja.querySelector('[data-regla="quien"]').value = r.quien;
+  poner('t', x.t); poner('h', x.h || ''); if (x.con) poner('con', x.con);
+  poner('cu', x.cu); poner('d1', x.d1 || ''); poner('d2', x.d2 || '');
+  poner('dow', x.dow != null ? x.dow : ''); poner('nota', x.nota || '');
+  caja.querySelectorAll('[data-p="salvo"] input').forEach(function(e){ e.checked = !!(x.salvo && x.salvo.indexOf(e.value) >= 0); });
+  planPetVer(caja.querySelector('[data-p="t"]'));
+  planPetVer(caja.querySelector('[data-p="cu"]'));
+  var aviso = document.getElementById('pet-aviso');
+  if (aviso) aviso.innerHTML = (!r.quien ? '<span style="color:#e8a020">No sé de quién es: elígelo. </span>' : '') +
+    (x.t === 'otra' ? '<span style="color:#e8a020">No la he entendido: se queda como nota (no cambia el horario). Puedes elegir abajo qué es.</span>' :
+     'Mira que esté bien y dale a <b>Añadir</b>: <b>' + esc((r.quien ? nombrePet(r.quien) + ': ' : '') + petTexto(x)) + '</b>');
 }
 function petVGuardado(){
   /* Si Hacer horario está abierto, que se vea también allí */
