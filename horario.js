@@ -5624,11 +5624,15 @@ function planReglasHtml(p, lista, inp){
       '<div style="font-size:.72rem;color:var(--text2);margin-bottom:4px">Quién, qué no hace (o qué pide), salvo cuándo y desde cuándo.</div>' +
       '<label style="font-size:.78rem;color:var(--text2)">Quién <select data-regla="quien" style="' + inp + ';width:auto">' + gente + '</select></label>' +
       fila +
-      '<button type="button" class="bs" style="margin-top:8px;padding:5px 14px;font-size:.78rem;background:var(--gold);color:var(--bg);border-color:var(--gold)" onclick="planReglaAnadir()">Añadir</button>' +
-    '</div>';
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+        '<button type="button" class="bs" style="padding:5px 14px;font-size:.78rem" onclick="planReglaAnadir()">Añadir</button>' +
+        '<button type="button" class="bs" style="padding:5px 14px;font-size:.78rem;background:var(--gold);color:var(--bg);border-color:var(--gold)" onclick="planReglaAnadir(true)">Añadir y rehacer el horario</button>' +
+      '</div>' +
+    '</div>' +
+    '<button type="button" class="bs" title="Quita los turnos (no las fiestas, vacaciones ni bajas) de las semanas elegidas arriba, de hoy en adelante, y los vuelve a poner con las reglas" style="margin-top:8px;margin-left:6px;padding:5px 12px;font-size:.78rem" onclick="planRehacerConReglas()">↻ Rehacer el horario con las reglas</button>';
 }
 function planReglaVer(){ guardarPlan(leerPlanDeLaVentana()); planReglaAbierta = !planReglaAbierta; pintarPlan(); }
-function planReglaAnadir(){
+function planReglaAnadir(rehacer){
   var caja = document.getElementById('plan-regla'); if (!caja) return;
   var sid = caja.querySelector('[data-regla="quien"]').value;
   var x = petLeer(caja)[0];
@@ -5641,6 +5645,33 @@ function planReglaAnadir(){
   guardarPlan(p);
   planReglaAbierta = false;
   pintarPlan();
+  if (rehacer) planRehacerConReglas();
+}
+/* Cambia a la gente con las reglas nuevas: quita los turnos puestos de
+   las semanas elegidas arriba (de hoy en adelante; las fiestas,
+   vacaciones, bajas y ausencias se quedan) y vuelve a rellenar.
+   «Deshacer» lo deja como estaba antes de rehacer. */
+function planRehacerConReglas(){
+  var dias;
+  if (planModo === 'semana') dias = planSemanasLargo()[planDesde()].dias;
+  else dias = planDiasDesde();
+  var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  dias = dias.filter(function(d){ return new Date(d.y, d.m, d.d) >= hoy; });
+  if (!dias.length) { toast('Esas semanas ya han pasado'); return; }
+  var d0 = dias[0], d9 = dias[dias.length - 1];
+  if (!confirm('¿Rehacer los turnos del ' + d0.d + '/' + (d0.m + 1) + ' al ' + d9.d + '/' + (d9.m + 1) + ' con las reglas?\n' +
+    'Se quitan los turnos puestos (también los tocados a mano) y se vuelven a poner. Las fiestas, vacaciones, bajas y ausencias se quedan. Luego puedes deshacerlo.')) return;
+  var antes = JSON.stringify(sched);
+  dias.forEach(function(dia){
+    visibleStaff().forEach(function(s){
+      var mes = (sched[dia.y] || {})[dia.m] || {};
+      var c = mes[s.id] && mes[s.id][dia.d];
+      if (c && c.estado === 'trabajo') delete mes[s.id][dia.d];
+    });
+  });
+  planRellenar();
+  planDeshacer = antes;
+  var bd = document.getElementById('plan-deshacer'); if (bd) bd.style.display = '';
 }
 function planReglaQuitar(sid, i){
   var p = leerPlanDeLaVentana();
