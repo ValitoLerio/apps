@@ -5681,6 +5681,80 @@ function planReglaQuitar(sid, i){
   pintarPlan();
 }
 
+/* ── Ventana «Peticiones», desde la barra de arriba ──────────────── */
+/* Para poner una petición en cualquier momento (que libre un día, que
+   no cierre, que salga antes por el médico...) sin abrir Hacer horario.
+   Son las mismas peticiones de cada persona. */
+function abrirPeticiones(){
+  var ov = document.getElementById('petov');
+  if (!ov) {
+    ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'petov';
+    ov.innerHTML = '<div class="modal" style="max-width:640px;width:96vw"><div id="pet-cuerpo"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e){ if (e.target === ov) ov.classList.remove('show'); });
+  }
+  pintarPeticiones();
+  ov.classList.add('show');
+}
+function cerrarPeticiones(){ var ov = document.getElementById('petov'); if (ov) ov.classList.remove('show'); }
+function pintarPeticiones(){
+  var cuerpo = document.getElementById('pet-cuerpo'); if (!cuerpo) return;
+  var p = cargarPlan(), lista = planPersonas(p);
+  guardarPlan(p);
+  var inp = 'background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 6px;font-family:inherit;font-size:.8rem';
+  var tit = 'font-size:.66rem;color:var(--gold);text-transform:uppercase;letter-spacing:.07em;margin:14px 0 6px;font-weight:700';
+  var l = [];
+  lista.forEach(function(s){
+    var g = p.gente[s.id];
+    (g && g.pet || []).forEach(function(x, i){
+      if (petPasada(x)) return;
+      l.push('<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)">' +
+        '<span style="flex:1"><b style="color:' + RCOL[s.role] + '">' + esc(s.name) + '</b>: ' + esc(petTexto(x)) + '</span>' +
+        '<button type="button" class="bs" title="Quitar" style="padding:2px 8px;color:#e87c6f;border-color:#e87c6f" onclick="petVQuitar(\'' + s.id + '\',' + i + ')">✕</button></div>');
+    });
+  });
+  var gente = lista.filter(function(s){ var g = p.gente[s.id]; return !(g && g.grupo === 'no'); }).map(function(s){
+    return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
+  var fila = planPetFila('', {t:'libre', cu:'dia', d1:isoDe(new Date())}, 0, inp).replace(/<button type="button" class="bs" title="Quitar"[^]*?<\/button>/, '');
+  cuerpo.innerHTML =
+    '<div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;flex:1">Peticiones</h3>' +
+      '<button type="button" onclick="cerrarPeticiones()" title="Cerrar" style="cursor:pointer;font-family:inherit;font-size:1rem;padding:2px 10px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--text2)">✕</button></div>' +
+    '<div style="font-size:.8rem;color:var(--text2);line-height:1.5">Lo que pide cada uno, para un día, una semana, unas fechas o siempre. Se tiene en cuenta al hacer el horario y al revisarlo.</div>' +
+    '<div style="' + tit + '">Nueva petición</div>' +
+    '<div id="pet-nueva" style="padding:8px;border:1px solid var(--gold);border-radius:8px">' +
+      '<label style="font-size:.8rem;color:var(--text2)">Quién <select data-regla="quien" style="' + inp + ';width:auto">' + gente + '</select></label>' +
+      fila +
+      '<button type="button" class="bs" style="margin-top:8px;padding:6px 16px;font-size:.8rem;background:var(--gold);color:var(--bg);border-color:var(--gold)" onclick="petVAnadir()">Añadir</button>' +
+    '</div>' +
+    '<div style="' + tit + '">Puestas</div>' +
+    '<div style="font-size:.78rem;color:var(--text2);line-height:1.55">' + (l.length ? l.join('') : '<i>No hay ninguna.</i>') + '</div>';
+}
+function petVGuardado(){
+  /* Si Hacer horario está abierto, que se vea también allí */
+  var ov = document.getElementById('planov');
+  if (ov && ov.classList.contains('show')) pintarPlan();
+  pintarPeticiones();
+}
+function petVAnadir(){
+  var caja = document.getElementById('pet-nueva'); if (!caja) return;
+  var sid = caja.querySelector('[data-regla="quien"]').value;
+  var x = petLeer(caja)[0];
+  if (!sid || !x) { alert('Falta algo por rellenar (fecha, hora o persona).'); return; }
+  if (x.salvo) { x.salvo = x.salvo.filter(function(id){ return id !== sid; }); if (!x.salvo.length) delete x.salvo; }
+  var p = cargarPlan(); planPersonas(p);
+  p.gente[sid] = p.gente[sid] || {};
+  p.gente[sid].pet = (p.gente[sid].pet || []).concat([x]);
+  guardarPlan(p);
+  toast('Petición puesta');
+  petVGuardado();
+}
+function petVQuitar(sid, i){
+  var p = cargarPlan(), g = p.gente[sid]; if (!g || !g.pet) return;
+  g.pet.splice(i, 1);
+  guardarPlan(p);
+  petVGuardado();
+}
+
 /* ── Más opciones de cada persona y reglas de equipo ─────────────── */
 /* Lo que cuesta dejar una hora sin cubrir. Que hora puede quedarse corta
    lo sabe el, no yo: las que marque con «cede» son las que aguantan con
