@@ -7241,7 +7241,7 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
   st.textContent =
     '#fotov{position:fixed;inset:0;background:transparent;z-index:950;display:none;align-items:flex-start;justify-content:center;overflow:hidden;padding:14px 8px;pointer-events:none}' +
     '#fotov.show{display:flex}' +
-    '#fotov .caja{pointer-events:auto;position:relative;background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(900px,100%);max-height:calc(100vh - 28px);overflow:auto;box-sizing:border-box;font-family:"DM Sans",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}' +
+    '#fotov .caja{pointer-events:auto;position:relative;background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(760px,100%);max-height:calc(100vh - 28px);overflow:auto;resize:both;min-width:300px;min-height:200px;box-sizing:border-box;font-family:"DM Sans",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}' +
     '#fotov h3{margin:0 0 10px;font-family:"Playfair Display",serif;font-size:1.25rem;cursor:move;user-select:none;touch-action:none}' +
     '#fotov h3 .arr{font-family:"DM Sans",sans-serif;font-size:.75rem;color:#999;font-weight:400;margin-left:10px}' +
     '#fotov img.fot{cursor:move;touch-action:none;user-select:none;-webkit-user-drag:none}' +
@@ -7341,7 +7341,7 @@ function pintarFotos(){
   var semanas = Object.keys(FOTOS).filter(function(x){ return (FOTOS[x] || []).length; }).sort().reverse();
   ov.innerHTML = '<div class="caja">' +
     '<button class="fcerrar" title="Cerrar (Esc)" onclick="cerrarFotos()">&#10005;</button>' +
-    '<h3>&#128247; Foto de horario<span class="arr">&#10021; arrastra para mover &middot; + / &minus; o rueda para ampliar</span></h3>' +
+    '<h3>&#128247; Foto de horario<span class="arr">&#10021; arrastra para mover &middot; esquina de abajo para cambiar el tamaño</span></h3>' +
     '<div class="fila" style="justify-content:center"><button onclick="fotMover(-1)">&#9664;</button><span class="sem">Semana ' + esc(rangoSemana(fotLunes)) + '</span><button onclick="fotMover(1)">&#9654;</button></div>' +
     '<div class="fila"><label class="si" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:linear-gradient(#f0d472,#c9a84c);color:#241c08;border-radius:8px;padding:8px 14px;font-weight:700">&#128247; Elegir o hacer foto' +
       '<input type="file" accept="image/*" id="fot-file" style="display:none"></label>' +
