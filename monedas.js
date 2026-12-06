@@ -75,11 +75,11 @@ function dondeCorto(p){
   var t=[]; if (p.album) t.push(p.album); if (p.hoja) t.push("H" + p.hoja); if (p.pos) t.push("P" + p.pos);
   return t.join(" ");
 }
-/* Los países que ya has puesto, los más usados primero: se eligen con un toque */
+/* Los países que ya has puesto, por orden alfabético: se eligen con un toque */
 function paisesUsados(){
-  var c = {}, nombre = {};
-  libro.piezas.forEach(function(p){ if (!p.pais) return; var k = norm(p.pais); c[k] = (c[k] || 0) + cuantas(p); nombre[k] = nombre[k] || p.pais; });
-  return Object.keys(c).sort(function(a, b){ return c[b] - c[a] || nombre[a].localeCompare(nombre[b], "es"); }).map(function(k){ return nombre[k]; });
+  var nombre = {};
+  libro.piezas.forEach(function(p){ if (!p.pais) return; var k = norm(p.pais); nombre[k] = nombre[k] || p.pais; });
+  return Object.keys(nombre).sort(function(a, b){ return nombre[a].localeCompare(nombre[b], "es", {sensitivity: "base"}); }).map(function(k){ return nombre[k]; });
 }
 /* Flecha ▾ junto a un cuadro: despliega los países memorizados (filtra con lo escrito) */
 function combo(inp, alElegir, fuente){
