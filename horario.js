@@ -7571,9 +7571,13 @@ function fotPasar(){
   var elegir = document.createElement('button'); elegir.type = 'button'; elegir.className = 'elegir'; elegir.innerHTML = '&#9881;&#65039; Elegir botones';
   var enMas = POR_DEFECTO;
   try { var g = JSON.parse(localStorage.getItem('rbarra') || 'null'); if (Array.isArray(g)) enMas = g; } catch(e){}
+  /* Verano / Invierno van solos: en la barra el de la temporada que se
+     está viendo; el otro, que pasa medio año sin usarse, dentro de «Más». */
+  var esTemp = function(b){ return b.id === 'bv' || b.id === 'bi'; };
   function colocar(){
     todos.forEach(function(b){
-      if (enMas.indexOf(claveDe(b)) >= 0) panel.appendChild(b);
+      var aMas = esTemp(b) ? ((b.id === 'bv') !== (curS === 'verano')) : enMas.indexOf(claveDe(b)) >= 0;
+      if (aMas) panel.appendChild(b);
       else b._sitio.parentNode.insertBefore(b, b._sitio);
     });
     panel.appendChild(elegir);
@@ -7596,7 +7600,8 @@ function fotPasar(){
   function pintarElegir(){
     ov.innerHTML = '<div class="caja"><h3>&#9881;&#65039; Botones de arriba</h3>' +
       '<div style="font-size:.8rem;color:#aaa;margin-bottom:8px">Elige dónde va cada uno: a la vista en la barra, o guardado dentro de «⋯ Más».</div>' +
-      todos.map(function(b, i){ var m = enMas.indexOf(claveDe(b)) >= 0;
+      '<div class="f" style="color:#aaa"><span>☀️ Verano / ❄️ Invierno</span><i style="font-size:.75rem">Solo: el de la temporada que toca en la barra, el otro en Más</i></div>' +
+      todos.filter(function(b){ return !esTemp(b); }).map(function(b){ var i = todos.indexOf(b), m = enMas.indexOf(claveDe(b)) >= 0;
         return '<div class="f"><span>' + esc(nombreDe(b)) + '</span><button data-i="' + i + '" data-a="barra" class="' + (m ? '' : 'on') + '">Barra</button><button data-i="' + i + '" data-a="mas" class="' + (m ? 'on' : '') + '">En Más</button></div>'; }).join('') +
       '<div style="display:flex;justify-content:space-between;margin-top:12px"><button id="barra-def" style="font-family:inherit;border:1px solid #666;background:transparent;color:#aaa;border-radius:8px;padding:6px 12px;cursor:pointer">Como venía</button>' +
       '<button id="barra-ok" style="font-family:inherit;border:0;background:#5b9bd5;color:#fff;border-radius:8px;padding:7px 16px;cursor:pointer;font-weight:700">Listo</button></div></div>';
@@ -7609,6 +7614,11 @@ function fotPasar(){
     ov.querySelector('#barra-ok').addEventListener('click', function(){ ov.classList.remove('show'); });
   }
   elegir.addEventListener('click', function(){ panel.classList.remove('show'); pintarElegir(); ov.classList.add('show'); });
+  /* Al cambiar de temporada o de mes, se recoloca */
+  ['setSeason', 'renderAll'].forEach(function(n){
+    var o = window[n]; if (typeof o !== 'function') return;
+    window[n] = function(){ var r = o.apply(this, arguments); try { colocar(); } catch(e){} return r; };
+  });
 })();
 
 /* Después de «Hacer horario», los días que se cierra antes (o no se abre)
