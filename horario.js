@@ -7436,3 +7436,33 @@ function fotPasar(){
   };
   try { renderTable(); } catch(e){}
 })();
+
+/* La barra de arriba: lo que se usa poco va dentro de «⋯ Más».
+   Se mueven los mismos botones (siguen funcionando igual). */
+(function(){
+  var quitar = ['openAddModal()', 'cambiarAncho()', 'cambiarAlto()', 'abrirRecuperar()', 'openTheme()', 'exportarHorario()'];
+  var btns = Array.prototype.filter.call(document.querySelectorAll('button.tbtn'), function(b){ return quitar.indexOf(b.getAttribute('onclick') || '') >= 0; });
+  if (!btns.length || document.getElementById('masBtn')) return;
+  var st = document.createElement('style');
+  st.textContent = '#masCaja{position:relative;display:inline-block}' +
+    '#masPanel{display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:960;background:#1c1a16;border:1px solid #555;border-radius:10px;padding:8px;' +
+      'box-shadow:0 12px 30px rgba(0,0,0,.5);flex-direction:column;gap:6px;min-width:170px}' +
+    '#masPanel.show{display:flex}#masPanel .tbtn{width:100%;text-align:left;font-size:.8rem;padding:6px 10px}';
+  document.head.appendChild(st);
+  var caja = document.createElement('span'); caja.id = 'masCaja';
+  var mas = document.createElement('button'); mas.className = 'tbtn'; mas.id = 'masBtn'; mas.type = 'button';
+  mas.style.cssText = 'border-color:var(--text2);color:var(--text2)'; mas.innerHTML = '&#8943; Más'; mas.title = 'Personal, ancho, alto, recuperar, colores, copia, importar';
+  var panel = document.createElement('div'); panel.id = 'masPanel';
+  caja.appendChild(mas); caja.appendChild(panel);
+  /* «⋯ Más» va donde estaba el último de los que se guardan */
+  var ref = btns[btns.length - 1]; ref.parentNode.insertBefore(caja, ref.nextSibling);
+  /* «Importar» (cargar una copia) es una etiqueta, no un botón */
+  Array.prototype.forEach.call(document.querySelectorAll('label.tbtn'), function(l){ if (/Importar/.test(l.textContent)) btns.push(l); });
+  btns.forEach(function(b){ panel.appendChild(b); b.addEventListener('click', function(){ setTimeout(function(){ panel.classList.remove('show'); }, 0); }); });
+  mas.addEventListener('click', function(e){
+    e.stopPropagation(); panel.classList.toggle('show');
+    var r = panel.getBoundingClientRect();
+    panel.style.left = '0'; if (r.right > window.innerWidth - 8) panel.style.left = (window.innerWidth - 8 - r.right) + 'px';
+  });
+  document.addEventListener('click', function(e){ if (!caja.contains(e.target)) panel.classList.remove('show'); });
+})();
