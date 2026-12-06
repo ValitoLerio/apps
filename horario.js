@@ -7184,6 +7184,37 @@ function fotColocar(){
   fotPos.y = Math.max(-14, Math.min(vh - 60, fotPos.y));
   c.style.transform = 'translate(' + fotPos.x + 'px,' + fotPos.y + 'px)';
 }
+/* Ampliar la foto */
+var fotZ = {z: 1, x: 0, y: 0};
+function fotMarco(src){
+  fotZ = {z: 1, x: 0, y: 0};
+  return '<div class="fmarco"><div class="fzoom">' +
+    '<button title="Ampliar" onclick="fotZoomBtn(1.5)">+</button>' +
+    '<button title="Reducir" onclick="fotZoomBtn(1/1.5)">&minus;</button>' +
+    '<button title="Tamaño normal" onclick="fotZoom(1)">&#8634;</button></div>' +
+    '<img class="fot" draggable="false" src="' + src + '"></div>';
+}
+function fotZoomBtn(f){
+  var m = document.querySelector('#fotov .fmarco'); if (!m) return;
+  var r = m.getBoundingClientRect(); fotZoom(fotZ.z * f, r.left + r.width / 2, r.top + r.height / 2);
+}
+function fotZoom(z, cx, cy){
+  var m = document.querySelector('#fotov .fmarco'); if (!m) return;
+  z = Math.max(1, Math.min(8, z));
+  if (cx == null) { fotZ = {z: 1, x: 0, y: 0}; return fotZoomPon(); }
+  var r = m.getBoundingClientRect(), px = cx - r.left, py = cy - r.top;
+  fotZ.x = px - (px - fotZ.x) * z / fotZ.z; fotZ.y = py - (py - fotZ.y) * z / fotZ.z; fotZ.z = z;
+  fotZoomPon();
+}
+function fotZoomPon(){
+  var m = document.querySelector('#fotov .fmarco'), img = m && m.querySelector('img.fot'); if (!img) return;
+  var w = img.offsetWidth, h = img.offsetHeight;
+  if (fotZ.z <= 1) fotZ = {z: 1, x: 0, y: 0};
+  fotZ.x = Math.min(0, Math.max(w - w * fotZ.z, fotZ.x));
+  fotZ.y = Math.min(0, Math.max(h - h * fotZ.z, fotZ.y));
+  img.style.transform = 'translate(' + fotZ.x + 'px,' + fotZ.y + 'px) scale(' + fotZ.z + ')';
+  m.classList.toggle('zoom', fotZ.z > 1);
+}
 var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.conectado()); };
 
 (function(){
@@ -7195,12 +7226,16 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
     '#fotov h3{margin:0 0 10px;font-family:"Playfair Display",serif;font-size:1.25rem;cursor:move;user-select:none;touch-action:none}' +
     '#fotov h3 .arr{font-family:"DM Sans",sans-serif;font-size:.75rem;color:#999;font-weight:400;margin-left:10px}' +
     '#fotov img.fot{cursor:move;touch-action:none;user-select:none;-webkit-user-drag:none}' +
+    '#fotov .fmarco.zoom img.fot{cursor:grab}' +
     '#fotov button{font-family:"DM Sans",sans-serif;cursor:pointer;border-radius:8px;border:1px solid #666;background:transparent;color:#ddd;padding:7px 12px;font-size:.9rem}' +
     '#fotov button.si{background:linear-gradient(#f0d472,#c9a84c);color:#241c08;border-color:#f0d472;font-weight:700}' +
     '#fotov .fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}' +
     '#fotov .sem{font-weight:700;color:#f0d472;min-width:200px;text-align:center}' +
     '#fotov .nota{color:#aaa;font-size:.8rem;line-height:1.4}' +
-    '#fotov img.fot{max-width:100%;max-height:60vh;border-radius:8px;border:1px solid #444;display:block;margin:8px auto}' +
+    '#fotov .fmarco{position:relative;overflow:hidden;width:fit-content;max-width:100%;margin:8px auto;border-radius:8px;border:1px solid #444;background:#000}' +
+    '#fotov img.fot{max-width:100%;max-height:60vh;display:block;transform-origin:0 0}' +
+    '#fotov .fzoom{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:2}' +
+    '#fotov .fzoom button{background:rgba(20,18,14,.85);border-color:#888;color:#fff;padding:4px 10px;font-size:1rem;font-weight:700;min-width:36px}' +
     '#fotov table{border-collapse:collapse;width:100%;margin-top:8px;font-size:.85rem}' +
     '#fotov th,#fotov td{border:1px solid #444;padding:3px;text-align:center}' +
     '#fotov th{background:#26231c;color:#f0d472;font-weight:600}' +
@@ -7214,21 +7249,50 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
   document.head.appendChild(st);
   var ov = document.createElement('div'); ov.id = 'fotov';
   document.body.appendChild(ov);
-  /* La ventana se arrastra (por el título o por la foto) para ver el horario de detrás */
-  var arr = null;
+  /* La ventana se arrastra por el título (o por la foto si no está ampliada) para ver el horario de detrás.
+     La foto se amplía con los botones + / −, la rueda del ratón, doble clic o pellizcando con dos dedos;
+     ampliada, al arrastrarla se mueve la foto por dentro. */
+  var arr = null, dedos = {}, pell = null;
   ov.addEventListener('pointerdown', function(e){
-    var t = e.target;
-    if (!(t.closest && (t.closest('#fotov h3') || t.closest('#fotov img.fot')))) return;
+    var t = e.target, img = t.closest && t.closest('#fotov img.fot');
+    if (!(t.closest && (t.closest('#fotov h3') || img))) return;
     e.preventDefault();
-    arr = {x: e.clientX - fotPos.x, y: e.clientY - fotPos.y, id: e.pointerId};
     try { t.setPointerCapture(e.pointerId); } catch(_){}
+    if (img) {
+      dedos[e.pointerId] = {x: e.clientX, y: e.clientY};
+      var ids = Object.keys(dedos);
+      if (ids.length === 2) {                       /* pellizco */
+        var a = dedos[ids[0]], b = dedos[ids[1]];
+        pell = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: fotZ.z};
+        arr = null; return;
+      }
+      if (fotZ.z > 1) { arr = {foto: true, x: e.clientX - fotZ.x, y: e.clientY - fotZ.y, id: e.pointerId}; return; }
+    }
+    arr = {x: e.clientX - fotPos.x, y: e.clientY - fotPos.y, id: e.pointerId};
   });
   ov.addEventListener('pointermove', function(e){
+    if (dedos[e.pointerId]) dedos[e.pointerId] = {x: e.clientX, y: e.clientY};
+    if (pell) {
+      var ids = Object.keys(dedos); if (ids.length < 2) return;
+      var a = dedos[ids[0]], b = dedos[ids[1]];
+      fotZoom(pell.z * Math.hypot(a.x - b.x, a.y - b.y) / pell.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      return;
+    }
     if (!arr || e.pointerId !== arr.id) return;
-    fotPos.x = e.clientX - arr.x; fotPos.y = e.clientY - arr.y; fotColocar();
+    if (arr.foto) { fotZ.x = e.clientX - arr.x; fotZ.y = e.clientY - arr.y; fotZoomPon(); }
+    else { fotPos.x = e.clientX - arr.x; fotPos.y = e.clientY - arr.y; fotColocar(); }
   });
-  var suelta = function(){ arr = null; };
+  var suelta = function(e){ delete dedos[e.pointerId]; if (Object.keys(dedos).length < 2) pell = null; arr = null; };
   ov.addEventListener('pointerup', suelta); ov.addEventListener('pointercancel', suelta);
+  ov.addEventListener('wheel', function(e){
+    if (!(e.target.closest && e.target.closest('#fotov .fmarco'))) return;
+    e.preventDefault();
+    fotZoom(fotZ.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY);
+  }, {passive: false});
+  ov.addEventListener('dblclick', function(e){
+    if (!(e.target.closest && e.target.closest('#fotov img.fot'))) return;
+    fotZoom(fotZ.z > 1 ? 1 : 2.5, e.clientX, e.clientY);
+  });
   ov.addEventListener('dragstart', function(e){ e.preventDefault(); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && ov.classList.contains('show')) cerrarFotos(); });
   /* Boton en la barra de arriba, al lado de Imprimir */
@@ -7256,7 +7320,7 @@ function pintarFotos(){
   var ov = document.getElementById('fotov'), k = fotClave(fotLunes), ya = FOTOS[k] || [];
   var semanas = Object.keys(FOTOS).filter(function(x){ return (FOTOS[x] || []).length; }).sort().reverse();
   ov.innerHTML = '<div class="caja">' +
-    '<h3>&#128247; Foto de horario<span class="arr">&#10021; arrastra para mover</span></h3>' +
+    '<h3>&#128247; Foto de horario<span class="arr">&#10021; arrastra para mover &middot; + / &minus; o rueda para ampliar</span></h3>' +
     '<div class="fila" style="justify-content:center"><button onclick="fotMover(-1)">&#9664;</button><span class="sem">Semana ' + esc(rangoSemana(fotLunes)) + '</span><button onclick="fotMover(1)">&#9654;</button></div>' +
     '<div class="fila"><label class="si" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:linear-gradient(#f0d472,#c9a84c);color:#241c08;border-radius:8px;padding:8px 14px;font-weight:700">&#128247; Elegir o hacer foto' +
       '<input type="file" accept="image/*" id="fot-file" style="display:none"></label>' +
@@ -7292,7 +7356,7 @@ function fotElegida(e){
 function pintarZona(){
   var z = document.getElementById('fot-zona'); if (!z || !fotImagen) return;
   document.getElementById('fot-ver').innerHTML = '';
-  z.innerHTML = '<img class="fot" src="' + fotImagen.url + '">' +
+  z.innerHTML = fotMarco(fotImagen.url) +
     '<div class="fila"><button class="si" onclick="fotGuardar()">&#128190; Guardar la foto en esta semana</button>' +
     '<button onclick="fotLeer()">&#128269; Volver a leer los turnos</button></div>' +
     '<div id="fot-leyendo"></div><div id="fot-tabla"></div>';
@@ -7319,7 +7383,7 @@ function fotGuardar(){
 
 function fotVer(k, i){
   var f = (FOTOS[k] || [])[i], v = document.getElementById('fot-ver'); if (!f || !v) return;
-  var pinta = function(src){ v.innerHTML = '<img class="fot" src="' + src + '"><div class="fila" style="justify-content:center">' +
+  var pinta = function(src){ v.innerHTML = fotMarco(src) + '<div class="fila" style="justify-content:center">' +
     '<button onclick="fotBorrar(\'' + k + '\',' + i + ')" style="color:#e88">&#128465;&#65039; Quitar esta foto</button></div>'; };
   if (f.local) return pinta(f.local);
   if (f._src) return pinta(f._src);
