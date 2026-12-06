@@ -7186,13 +7186,32 @@ function fotColocar(){
 }
 /* Ampliar la foto */
 var fotZ = {z: 1, x: 0, y: 0};
-function fotMarco(src){
-  fotZ = {z: 1, x: 0, y: 0};
+var FOTGIRO = {}; try { FOTGIRO = JSON.parse(localStorage.getItem('rfotgiro') || '{}') || {}; } catch(e){}
+var fotIdAct = null;
+function fotMarco(src, id){
+  fotZ = {z: 1, x: 0, y: 0}; fotIdAct = id || null;
   return '<div class="fmarco"><div class="fzoom">' +
     '<button title="Ampliar" onclick="fotZoomBtn(1.5)">+</button>' +
     '<button title="Reducir" onclick="fotZoomBtn(1/1.5)">&minus;</button>' +
-    '<button title="Tamaño normal" onclick="fotZoom(1)">&#8634;</button></div>' +
-    '<img class="fot" draggable="false" src="' + src + '"></div>';
+    '<button title="Tamaño normal" onclick="fotZoom(1)">1:1</button>' +
+    '<button title="Girar la foto" onclick="fotGirar()">&#10226; Girar</button></div>' +
+    '<img class="fot" draggable="false" onload="fotGiroInicial(this)" src="' + src + '"></div>';
+}
+/* Girar la foto 90° (solo para verla; la foto guardada no cambia) */
+function fotGirar(el){
+  var img = el || document.querySelector('#fotov img.fot'); if (!img || !img.naturalWidth) return;
+  var c = document.createElement('canvas'); c.width = img.naturalHeight; c.height = img.naturalWidth;
+  var g = c.getContext('2d'); g.translate(0, c.height); g.rotate(-Math.PI / 2); g.drawImage(img, 0, 0);
+  fotZ = {z: 1, x: 0, y: 0}; img.style.transform = ''; img.parentNode.classList.remove('zoom');
+  img._girando = true; img.src = c.toDataURL('image/jpeg', 0.9);
+  if (fotIdAct && !img._inicial) { FOTGIRO[fotIdAct] = ((FOTGIRO[fotIdAct] || 0) + 1) % 4; if (!FOTGIRO[fotIdAct]) delete FOTGIRO[fotIdAct]; try { localStorage.setItem('rfotgiro', JSON.stringify(FOTGIRO)); } catch(e){} }
+}
+/* Al abrir una foto ya girada otra vez, sale como la dejó */
+function fotGiroInicial(img){
+  if (!img.isConnected) return;
+  if (img._girando) { img._girando = false; if (img._faltan > 0) { img._faltan--; img._inicial = true; fotGirar(img); img._inicial = false; } return; }
+  var n = fotIdAct ? (FOTGIRO[fotIdAct] || 0) : 0; if (!n) return;
+  img._faltan = n - 1; img._inicial = true; fotGirar(img); img._inicial = false;
 }
 function fotZoomBtn(f){
   var m = document.querySelector('#fotov .fmarco'); if (!m) return;
@@ -7222,7 +7241,7 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
   st.textContent =
     '#fotov{position:fixed;inset:0;background:transparent;z-index:950;display:none;align-items:flex-start;justify-content:center;overflow:hidden;padding:14px 8px;pointer-events:none}' +
     '#fotov.show{display:flex}' +
-    '#fotov .caja{pointer-events:auto;position:relative;background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(980px,100%);max-height:calc(100vh - 28px);overflow:auto;box-sizing:border-box;font-family:"DM Sans",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}' +
+    '#fotov .caja{pointer-events:auto;position:relative;background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(1600px,100%);max-height:calc(100vh - 28px);overflow:auto;box-sizing:border-box;font-family:"DM Sans",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}' +
     '#fotov h3{margin:0 0 10px;font-family:"Playfair Display",serif;font-size:1.25rem;cursor:move;user-select:none;touch-action:none}' +
     '#fotov h3 .arr{font-family:"DM Sans",sans-serif;font-size:.75rem;color:#999;font-weight:400;margin-left:10px}' +
     '#fotov img.fot{cursor:move;touch-action:none;user-select:none;-webkit-user-drag:none}' +
@@ -7233,7 +7252,7 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
     '#fotov .sem{font-weight:700;color:#f0d472;min-width:200px;text-align:center}' +
     '#fotov .nota{color:#aaa;font-size:.8rem;line-height:1.4}' +
     '#fotov .fmarco{position:relative;overflow:hidden;width:fit-content;max-width:100%;margin:8px auto;border-radius:8px;border:1px solid #444;background:#000}' +
-    '#fotov img.fot{max-width:100%;max-height:60vh;display:block;transform-origin:0 0}' +
+    '#fotov img.fot{max-width:100%;max-height:82vh;display:block;transform-origin:0 0}' +
     '#fotov .fcerrar{position:sticky;top:0;float:right;margin:-8px -8px 0 8px;z-index:3;background:#3a1d1d!important;border-color:#e88!important;color:#fff!important;font-size:1.1rem!important;font-weight:700;padding:4px 11px!important}' +
         '#fotov .fzoom{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:2}' +
     '#fotov .fzoom button{background:rgba(20,18,14,.85);border-color:#888;color:#fff;padding:4px 10px;font-size:1rem;font-weight:700;min-width:36px}' +
@@ -7385,7 +7404,7 @@ function fotGuardar(){
 
 function fotVer(k, i){
   var f = (FOTOS[k] || [])[i], v = document.getElementById('fot-ver'); if (!f || !v) return;
-  var pinta = function(src){ v.innerHTML = fotMarco(src) + '<div class="fila" style="justify-content:center">' +
+  var pinta = function(src){ v.innerHTML = fotMarco(src, f.ruta || ('t' + f.t)) + '<div class="fila" style="justify-content:center">' +
     '<button onclick="fotBorrar(\'' + k + '\',' + i + ')" style="color:#e88">&#128465;&#65039; Quitar esta foto</button></div>'; };
   if (f.local) return pinta(f.local);
   if (f._src) return pinta(f._src);
