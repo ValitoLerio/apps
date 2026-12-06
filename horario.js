@@ -7234,7 +7234,8 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
     '#fotov .nota{color:#aaa;font-size:.8rem;line-height:1.4}' +
     '#fotov .fmarco{position:relative;overflow:hidden;width:fit-content;max-width:100%;margin:8px auto;border-radius:8px;border:1px solid #444;background:#000}' +
     '#fotov img.fot{max-width:100%;max-height:60vh;display:block;transform-origin:0 0}' +
-    '#fotov .fzoom{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:2}' +
+    '#fotov .fcerrar{position:sticky;top:0;float:right;margin:-8px -8px 0 8px;z-index:3;background:#3a1d1d!important;border-color:#e88!important;color:#fff!important;font-size:1.1rem!important;font-weight:700;padding:4px 11px!important}' +
+        '#fotov .fzoom{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:2}' +
     '#fotov .fzoom button{background:rgba(20,18,14,.85);border-color:#888;color:#fff;padding:4px 10px;font-size:1rem;font-weight:700;min-width:36px}' +
     '#fotov table{border-collapse:collapse;width:100%;margin-top:8px;font-size:.85rem}' +
     '#fotov th,#fotov td{border:1px solid #444;padding:3px;text-align:center}' +
@@ -7320,6 +7321,7 @@ function pintarFotos(){
   var ov = document.getElementById('fotov'), k = fotClave(fotLunes), ya = FOTOS[k] || [];
   var semanas = Object.keys(FOTOS).filter(function(x){ return (FOTOS[x] || []).length; }).sort().reverse();
   ov.innerHTML = '<div class="caja">' +
+    '<button class="fcerrar" title="Cerrar (Esc)" onclick="cerrarFotos()">&#10005;</button>' +
     '<h3>&#128247; Foto de horario<span class="arr">&#10021; arrastra para mover &middot; + / &minus; o rueda para ampliar</span></h3>' +
     '<div class="fila" style="justify-content:center"><button onclick="fotMover(-1)">&#9664;</button><span class="sem">Semana ' + esc(rangoSemana(fotLunes)) + '</span><button onclick="fotMover(1)">&#9654;</button></div>' +
     '<div class="fila"><label class="si" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:linear-gradient(#f0d472,#c9a84c);color:#241c08;border-radius:8px;padding:8px 14px;font-weight:700">&#128247; Elegir o hacer foto' +
