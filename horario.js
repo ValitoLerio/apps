@@ -7241,7 +7241,7 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
   st.textContent =
     '#fotov{position:fixed;inset:0;background:transparent;z-index:950;display:none;align-items:flex-start;justify-content:center;overflow:hidden;padding:14px 8px;pointer-events:none}' +
     '#fotov.show{display:flex}' +
-    '#fotov .caja{pointer-events:auto;position:relative;background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(1600px,100%);max-height:calc(100vh - 28px);overflow:auto;box-sizing:border-box;font-family:"DM Sans",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}' +
+    '#fotov .caja{pointer-events:auto;position:relative;background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(900px,100%);max-height:calc(100vh - 28px);overflow:auto;box-sizing:border-box;font-family:"DM Sans",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}' +
     '#fotov h3{margin:0 0 10px;font-family:"Playfair Display",serif;font-size:1.25rem;cursor:move;user-select:none;touch-action:none}' +
     '#fotov h3 .arr{font-family:"DM Sans",sans-serif;font-size:.75rem;color:#999;font-weight:400;margin-left:10px}' +
     '#fotov img.fot{cursor:move;touch-action:none;user-select:none;-webkit-user-drag:none}' +
@@ -7252,7 +7252,7 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
     '#fotov .sem{font-weight:700;color:#f0d472;min-width:200px;text-align:center}' +
     '#fotov .nota{color:#aaa;font-size:.8rem;line-height:1.4}' +
     '#fotov .fmarco{position:relative;overflow:hidden;width:fit-content;max-width:100%;margin:8px auto;border-radius:8px;border:1px solid #444;background:#000}' +
-    '#fotov img.fot{max-width:100%;max-height:82vh;display:block;transform-origin:0 0}' +
+    '#fotov img.fot{max-width:100%;max-height:55vh;display:block;transform-origin:0 0}' +
     '#fotov .fcerrar{position:sticky;top:0;float:right;margin:-8px -8px 0 8px;z-index:3;background:#3a1d1d!important;border-color:#e88!important;color:#fff!important;font-size:1.1rem!important;font-weight:700;padding:4px 11px!important}' +
         '#fotov .fzoom{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:2}' +
     '#fotov .fzoom button{background:rgba(20,18,14,.85);border-color:#888;color:#fff;padding:4px 10px;font-size:1rem;font-weight:700;min-width:36px}' +
