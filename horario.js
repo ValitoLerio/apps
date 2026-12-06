@@ -7536,7 +7536,7 @@ function fotPasar(){
   if (document.getElementById('masBtn')) return;
   var POR_DEFECTO = ['openAddModal()', 'cambiarAncho()', 'cambiarAlto()', 'abrirRecuperar()', 'openTheme()', 'exportarHorario()', 'importar'];
   /* Todos los botones de la barra (menos Hacer horario e Inicio) */
-  var todos = Array.prototype.filter.call(document.querySelectorAll('.tbtn'), function(b){
+  var todos = Array.prototype.filter.call(document.querySelectorAll('.tbtn, button.sb'), function(b){
     if (b.tagName === 'A') return false;
     var oc = b.getAttribute('onclick') || '';
     return oc !== 'abrirPlan()';
@@ -7552,7 +7552,7 @@ function fotPasar(){
   st.textContent = '#masCaja{position:relative;display:inline-block}' +
     '#masPanel{display:none;position:fixed;top:0;left:0;z-index:2000;background:#1c1a16;border:1px solid #555;border-radius:10px;padding:8px;' +
       'box-shadow:0 12px 30px rgba(0,0,0,.5);flex-direction:column;gap:6px;min-width:190px;max-height:80vh;overflow:auto}' +
-    '#masPanel.show{display:flex}#masPanel .tbtn{width:100%;text-align:left;font-size:.8rem;padding:6px 10px}' +
+    '#masPanel.show{display:flex}#masPanel .tbtn,#masPanel .sb{width:100%;text-align:left;font-size:.8rem;padding:6px 10px}' +
     '#masPanel .elegir{border:1px dashed #777;background:transparent;color:#ccc;border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer;text-align:left;font-family:inherit}' +
     '#barraov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2100;display:none;align-items:center;justify-content:center}#barraov.show{display:flex}' +
     '#barraov .caja{background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 14px;width:min(420px,94vw);max-height:86vh;overflow:auto;font-family:"DM Sans",sans-serif}' +
