@@ -4471,6 +4471,7 @@ function planRellenar(){
   dias.forEach(function(dia){
     /* La hora de cerrar: en invierno a las 3, en verano a la 1 */
     var CIERRE = (dia.est || curS) === 'invierno' ? 27*60 : 25*60;
+    var ceD = cierreEspecial(dia); if (ceD > 0) CIERRE = ceD;   /* ese día se cierra antes (todo el restaurante) */
     var fecha = new Date(dia.y, dia.m, dia.d);
     var sem = semanasEntre(base, fecha);
     var tSem = tiposDe(sem, lunesDe(fecha));
@@ -5368,6 +5369,7 @@ function planRevisar(){
   dias.forEach(function(dia){
     var fecha = new Date(dia.y, dia.m, dia.d), et = DC_FULL[fecha.getDay()] + ' ' + fecha.getDate() + '/' + (fecha.getMonth() + 1) + ': ';
     var CIERRE = temporadaDia(dia) === 'invierno' ? 27*60 : 25*60;
+    var ceR = cierreEspecial(dia); if (ceR > 0) CIERRE = ceR;
     var encT = 0, encA = false, encC = false, otroC = false, cocD = false, cocN = false, hayAlguien = false, hor = {};
     var abreOk = false, abrenN = 0, abreFalla = [], manN = 0, com13 = 0, com14 = 0;
     var MIN_MAN = p.minMan == null ? 3 : (+p.minMan || 0);
@@ -5725,6 +5727,12 @@ function pintarPeticiones(){
         '<button type="button" class="bs" title="Quitar" style="padding:2px 8px;color:#e87c6f;border-color:#e87c6f" onclick="petVQuitar(\'' + s.id + '\',' + i + ')">✕</button></div>');
     });
   });
+  (p.cierres || []).forEach(function(c, i){
+    if (deIso(c.d) < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) return;
+    l.unshift('<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)">' +
+      '<span style="flex:1"><b style="color:var(--gold)">🏠 Todo el restaurante</b>: ' + esc(cierreTexto(c)) + '</span>' +
+      '<button type="button" class="bs" title="Quitar" style="padding:2px 8px;color:#e87c6f;border-color:#e87c6f" onclick="petCierreQuitar(' + i + ')">✕</button></div>');
+  });
   var gente = lista.filter(function(s){ var g = p.gente[s.id]; return !(g && g.grupo === 'no'); }).map(function(s){
     return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
   var fila = planPetFila('', {t:'libre', cu:'dia', d1:isoDe(new Date())}, 0, inp).replace(/<button type="button" class="bs" title="Quitar"[^]*?<\/button>/, '');
@@ -5738,8 +5746,15 @@ function pintarPeticiones(){
       '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="pet-texto" type="text" placeholder="Escribe la petición…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();petEntender()}" style="' + inp + ';flex:1">' +
         '<button type="button" class="bs" style="padding:5px 12px;font-size:.78rem" onclick="petEntender()">Entender</button></div>' +
       '<div id="pet-aviso" style="font-size:.74rem;color:var(--text2);margin-bottom:6px"></div>' +
-      '<label style="font-size:.8rem;color:var(--text2)">Quién <select data-regla="quien" style="' + inp + ';width:auto">' + gente + '</select></label>' +
-      fila +
+      '<label style="font-size:.8rem;color:var(--text2)">Quién <select data-regla="quien" onchange="petVerQuien()" style="' + inp + ';width:auto">' + gente +
+        '<option value="__rest">🏠 Todo el restaurante</option></select></label>' +
+      '<div id="pet-fila">' + fila + '</div>' +
+      '<div id="pet-rest" style="margin-top:6px;display:none;flex-wrap:wrap;gap:6px;align-items:center">' +
+        '<select id="pr-t" onchange="document.getElementById(\'pr-h\').style.display=this.value===\'cierra\'?\'\':\'none\'" style="' + inp + '"><option value="cierra">Se cierra a las</option><option value="cerrado">Cerrado todo el día</option></select>' +
+        '<input id="pr-h" type="time" value="19:00" style="' + inp + '">' +
+        '<span style="font-size:.8rem;color:var(--text2)">el día</span><input id="pr-d" type="date" value="' + isoDe(new Date()) + '" style="' + inp + '">' +
+        '<input id="pr-n" type="text" placeholder="Motivo (Nochebuena…)" style="' + inp + ';flex:1;min-width:140px">' +
+      '</div>' +
       '<button type="button" class="bs" style="margin-top:8px;padding:6px 16px;font-size:.8rem;background:var(--gold);color:var(--bg);border-color:var(--gold)" onclick="petVAnadir()">Añadir</button>' +
     '</div>' +
     '<div style="' + tit + '">Puestas</div>' +
@@ -5812,6 +5827,7 @@ function petInterpretar(texto){
 function petEntender(){
   var caja = document.getElementById('pet-nueva'); if (!caja) return;
   var txt = document.getElementById('pet-texto').value.trim(); if (!txt) return;
+  if (petEntenderCierre(txt)) return;
   var r = petInterpretar(txt), x = r.x;
   var poner = function(k, v){ var e = caja.querySelector('[data-p="' + k + '"]'); if (e) e.value = v == null ? '' : v; };
   if (r.quien) caja.querySelector('[data-regla="quien"]').value = r.quien;
@@ -5835,6 +5851,7 @@ function petVGuardado(){
 function petVAnadir(){
   var caja = document.getElementById('pet-nueva'); if (!caja) return;
   var sid = caja.querySelector('[data-regla="quien"]').value;
+  if (sid === '__rest') return petCierreAnadir();
   var x = petLeer(caja)[0];
   if (!sid || !x) { alert('Falta algo por rellenar (fecha, hora o persona).'); return; }
   if (x.salvo) { x.salvo = x.salvo.filter(function(id){ return id !== sid; }); if (!x.salvo.length) delete x.salvo; }
@@ -5844,6 +5861,80 @@ function petVAnadir(){
   guardarPlan(p);
   toast('Petición puesta');
   petVGuardado();
+}
+/* ── Para todo el restaurante: un día se cierra antes o no se abre ──
+   Se guarda en el plan (p.cierres) y vale para todos: al hacer el
+   horario nadie pasa de esa hora, y lo que ya está puesto ese día se
+   recorta al añadirla. */
+function cierreEspecial(dia){
+  var p = cargarPlan(), k = isoDe(new Date(dia.y, dia.m, dia.d));
+  var c = (p.cierres || []).filter(function(x){ return x.d === k; })[0];
+  if (!c) return 0;
+  if (c.t === 'cerrado') return -1;
+  var t = String(c.h || '').split(':'), m = (+t[0]) * 60 + (+(t[1] || 0));
+  if (m < 7 * 60) m += 1440;
+  return m;
+}
+function cierreTexto(c){
+  var f = deIso(c.d), q = DC_FULL[f.getDay()].toLowerCase() + ' ' + f.getDate() + '/' + (f.getMonth() + 1);
+  return (c.t === 'cerrado' ? 'cerrado todo el día el ' + q : 'el ' + q + ' se cierra a las ' + String(c.h).replace(/:00$/, '')) + (c.nota ? ' (' + c.nota + ')' : '');
+}
+function petVerQuien(){
+  var q = document.querySelector('#pet-nueva [data-regla="quien"]'); if (!q) return;
+  var r = q.value === '__rest';
+  document.getElementById('pet-fila').style.display = r ? 'none' : '';
+  document.getElementById('pet-rest').style.display = r ? 'flex' : 'none';
+}
+/* Recorta lo ya puesto ese día: nadie sale más tarde del cierre; quien
+   entraría después, ese día no viene. Si está cerrado, nadie trabaja. */
+function aplicarCierre(c){
+  var f = deIso(c.d), y = f.getFullYear(), m = f.getMonth(), d = f.getDate(), n = 0;
+  var lim = cierreEspecial({y:y, m:m, d:d});
+  staff().forEach(function(s){
+    var cel = sched[y] && sched[y][m] && sched[y][m][s.id] && sched[y][m][s.id][d];
+    if (!cel || cel.estado !== 'trabajo' || !cel.inicio) return;
+    var a = aMin(cel.inicio), b = aMin(cel.fin || cel.inicio); if (b <= a) b += 1440;
+    if (lim === -1 || a >= lim - 30) { sched[y][m][s.id][d] = {estado:'libre', nota: c.t === 'cerrado' ? 'Cerrado' : 'Cierra a las ' + String(c.h).replace(/:00$/, '')}; n++; return; }
+    if (b > lim) { var mm = lim % 1440; cel.fin = (mm < 600 ? '0' : '') + Math.floor(mm / 60) + ':' + (mm % 60 < 10 ? '0' : '') + (mm % 60); n++; }
+  });
+  if (n) { save(); renderAll(); }
+  return n;
+}
+function petCierreAnadir(){
+  var t = document.getElementById('pr-t').value, h = document.getElementById('pr-h').value, d = document.getElementById('pr-d').value, nota = document.getElementById('pr-n').value.trim();
+  if (!d || (t === 'cierra' && !h)) { alert('Falta el día o la hora.'); return; }
+  var p = cargarPlan(); p.cierres = (p.cierres || []).filter(function(x){ return x.d !== d; });
+  var c = {d: d, t: t, h: t === 'cierra' ? h : '', nota: nota};
+  p.cierres.push(c); guardarPlan(p);
+  var n = aplicarCierre(c);
+  toast('Puesto: ' + cierreTexto(c) + (n ? ' · ajustados ' + n + ' turnos de ese día' : ''));
+  petVGuardado();
+}
+function petCierreQuitar(i){
+  var p = cargarPlan(); if (!p.cierres) return;
+  p.cierres.splice(i, 1); guardarPlan(p); petVGuardado();
+}
+/* «El día 24 se cierra a las 19», «el 31 cerramos a las 18», «el 25 cerrado» */
+function petEntenderCierre(txt){
+  var t = petNorm(txt);
+  if (/\bno\b/.test(t) || !/(cierra|cerramos|cerrad|se cierre)/.test(t)) return false;
+  var nombra = visibleStaff().some(function(s){ var n = petNorm(s.name).split(/\s+/)[0]; return n.length > 1 && new RegExp('\\b' + n + '\\b').test(t); });
+  if (nombra) return false;
+  var mh = t.match(/a las?\s+(\d{1,2})(?:[:.h](\d{2}))?/), md = t.match(/(?:dia|el)\s+(\d{1,2})(?!\s*[:.h]\d)(?:\s*(?:\/|de)\s*(\d{1,2}|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre))?/);
+  if (!md) return false;
+  var hoy = new Date(), mes = hoy.getMonth(), meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  if (md[2]) mes = /\d/.test(md[2]) ? +md[2] - 1 : meses.indexOf(md[2]);
+  var f = new Date(hoy.getFullYear(), mes, +md[1]);
+  if (f < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) { if (md[2]) f.setFullYear(f.getFullYear() + 1); else f = new Date(hoy.getFullYear(), mes + 1, +md[1]); }
+  var q = document.querySelector('#pet-nueva [data-regla="quien"]'); q.value = '__rest'; petVerQuien();
+  var cerrado = !mh && /cerrad/.test(t);
+  document.getElementById('pr-t').value = cerrado ? 'cerrado' : 'cierra';
+  document.getElementById('pr-h').style.display = cerrado ? 'none' : '';
+  if (mh) document.getElementById('pr-h').value = (+mh[1] < 10 ? '0' : '') + (+mh[1]) + ':' + (mh[2] || '00');
+  document.getElementById('pr-d').value = isoDe(f);
+  var aviso = document.getElementById('pet-aviso');
+  if (aviso) aviso.innerHTML = 'Mira que esté bien y dale a <b>Añadir</b>: <b>🏠 Todo el restaurante: ' + esc(cierreTexto({d: isoDe(f), t: cerrado ? 'cerrado' : 'cierra', h: mh ? document.getElementById('pr-h').value : ''})) + '</b>' + (mh || cerrado ? '' : ' <span style="color:#e8a020">(pon la hora)</span>');
+  return true;
 }
 function petVQuitar(sid, i){
   var p = cargarPlan(), g = p.gente[sid]; if (!g || !g.pet) return;
@@ -7438,37 +7529,95 @@ function fotPasar(){
 })();
 
 /* La barra de arriba: lo que se usa poco va dentro de «⋯ Más».
-   Se mueven los mismos botones (siguen funcionando igual). */
+   Lito elige qué botones van en la barra y cuáles dentro de «Más»
+   (⚙️ Elegir botones, al final de la lista). Se mueven los mismos
+   botones, así siguen funcionando igual, y se recuerda la elección. */
 (function(){
-  var quitar = ['openAddModal()', 'cambiarAncho()', 'cambiarAlto()', 'abrirRecuperar()', 'openTheme()', 'exportarHorario()'];
-  var btns = Array.prototype.filter.call(document.querySelectorAll('button.tbtn'), function(b){ return quitar.indexOf(b.getAttribute('onclick') || '') >= 0; });
-  if (!btns.length || document.getElementById('masBtn')) return;
+  if (document.getElementById('masBtn')) return;
+  var POR_DEFECTO = ['openAddModal()', 'cambiarAncho()', 'cambiarAlto()', 'abrirRecuperar()', 'openTheme()', 'exportarHorario()', 'importar'];
+  /* Todos los botones de la barra (menos Hacer horario e Inicio) */
+  var todos = Array.prototype.filter.call(document.querySelectorAll('.tbtn'), function(b){
+    if (b.tagName === 'A') return false;
+    var oc = b.getAttribute('onclick') || '';
+    return oc !== 'abrirPlan()';
+  });
+  if (!todos.length) return;
+  var claveDe = function(b){ var oc = b.getAttribute('onclick') || ''; return oc || (/Importar/.test(b.textContent) ? 'importar' : (b.id || b.textContent.trim())); };
+  var nombreDe = function(b){ var k = claveDe(b);
+    if (k === 'cambiarAncho()') return '↔ Ancho de los días'; if (k === 'cambiarAlto()') return '↕ Alto de las filas';
+    return b.textContent.replace(/\s+/g, ' ').trim(); };
+  /* Un marcador en el sitio de cada botón para poder devolverlo a la barra */
+  todos.forEach(function(b){ var m = document.createComment('sitio'); b.parentNode.insertBefore(m, b); b._sitio = m; });
   var st = document.createElement('style');
   st.textContent = '#masCaja{position:relative;display:inline-block}' +
     '#masPanel{display:none;position:fixed;top:0;left:0;z-index:2000;background:#1c1a16;border:1px solid #555;border-radius:10px;padding:8px;' +
-      'box-shadow:0 12px 30px rgba(0,0,0,.5);flex-direction:column;gap:6px;min-width:170px}' +
-    '#masPanel.show{display:flex}#masPanel .tbtn{width:100%;text-align:left;font-size:.8rem;padding:6px 10px}';
+      'box-shadow:0 12px 30px rgba(0,0,0,.5);flex-direction:column;gap:6px;min-width:190px;max-height:80vh;overflow:auto}' +
+    '#masPanel.show{display:flex}#masPanel .tbtn{width:100%;text-align:left;font-size:.8rem;padding:6px 10px}' +
+    '#masPanel .elegir{border:1px dashed #777;background:transparent;color:#ccc;border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer;text-align:left;font-family:inherit}' +
+    '#barraov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2100;display:none;align-items:center;justify-content:center}#barraov.show{display:flex}' +
+    '#barraov .caja{background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 14px;width:min(420px,94vw);max-height:86vh;overflow:auto;font-family:"DM Sans",sans-serif}' +
+    '#barraov h3{margin:0 0 6px;font-family:"Playfair Display",serif}#barraov .f{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #333}' +
+    '#barraov .f span{flex:1}#barraov .f button{font-family:inherit;border-radius:14px;border:1px solid #666;background:transparent;color:#ccc;padding:3px 10px;cursor:pointer;font-size:.78rem}' +
+    '#barraov .f button.on{background:#5b9bd5;border-color:#5b9bd5;color:#fff}';
   document.head.appendChild(st);
   var caja = document.createElement('span'); caja.id = 'masCaja';
   var mas = document.createElement('button'); mas.className = 'tbtn'; mas.id = 'masBtn'; mas.type = 'button';
-  mas.style.cssText = 'border-color:#d9c38a;color:#f0dca8;font-weight:600'; mas.innerHTML = '&#8943; Más'; mas.title = 'Personal, ancho, alto, recuperar, colores, copia, importar';
+  mas.style.cssText = 'border-color:#d9c38a;color:#f0dca8;font-weight:600'; mas.innerHTML = '&#8943; Más';
   var panel = document.createElement('div'); panel.id = 'masPanel';
-  /* El panel va suelto en la página: dentro de la barra se quedaba
-     cortado (la barra se desliza de lado y recorta lo que sobresale). */
   caja.appendChild(mas); document.body.appendChild(panel);
-  /* «⋯ Más» va donde estaba el último de los que se guardan */
-  var ref = btns[btns.length - 1]; ref.parentNode.insertBefore(caja, ref.nextSibling);
-  /* «Importar» (cargar una copia) es una etiqueta, no un botón */
-  Array.prototype.forEach.call(document.querySelectorAll('label.tbtn'), function(l){ if (/Importar/.test(l.textContent)) btns.push(l); });
-  btns.forEach(function(b){ panel.appendChild(b); b.addEventListener('click', function(){ setTimeout(function(){ panel.classList.remove('show'); }, 0); }); });
+  /* «⋯ Más» va justo antes de «Inicio» */
+  var inicio = Array.prototype.filter.call(document.querySelectorAll('a.tbtn'), function(a){ return /Inicio/.test(a.textContent); })[0];
+  if (inicio) inicio.parentNode.insertBefore(caja, inicio); else todos[todos.length - 1]._sitio.parentNode.appendChild(caja);
+  var elegir = document.createElement('button'); elegir.type = 'button'; elegir.className = 'elegir'; elegir.innerHTML = '&#9881;&#65039; Elegir botones';
+  var enMas = POR_DEFECTO;
+  try { var g = JSON.parse(localStorage.getItem('rbarra') || 'null'); if (Array.isArray(g)) enMas = g; } catch(e){}
+  function colocar(){
+    todos.forEach(function(b){
+      if (enMas.indexOf(claveDe(b)) >= 0) panel.appendChild(b);
+      else b._sitio.parentNode.insertBefore(b, b._sitio);
+    });
+    panel.appendChild(elegir);
+  }
+  colocar();
+  todos.forEach(function(b){ b.addEventListener('click', function(){ if (panel.contains(b)) setTimeout(function(){ panel.classList.remove('show'); }, 0); }); });
   mas.addEventListener('click', function(e){
     e.stopPropagation(); panel.classList.toggle('show');
     if (!panel.classList.contains('show')) return;
-    var b = mas.getBoundingClientRect(), w = panel.offsetWidth;
-    panel.style.top = Math.round(b.bottom + 6) + 'px';
-    panel.style.left = Math.round(Math.max(8, Math.min(b.left, window.innerWidth - w - 8))) + 'px';
+    var r = mas.getBoundingClientRect(), w = panel.offsetWidth;
+    panel.style.top = Math.round(r.bottom + 6) + 'px';
+    panel.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8))) + 'px';
   });
   document.addEventListener('click', function(e){ if (!caja.contains(e.target) && !panel.contains(e.target)) panel.classList.remove('show'); });
   window.addEventListener('scroll', function(){ panel.classList.remove('show'); });
   window.addEventListener('resize', function(){ panel.classList.remove('show'); });
+  /* Elegir qué va en la barra y qué en «Más» */
+  var ov = document.createElement('div'); ov.id = 'barraov'; document.body.appendChild(ov);
+  ov.addEventListener('click', function(e){ if (e.target === ov) ov.classList.remove('show'); });
+  function pintarElegir(){
+    ov.innerHTML = '<div class="caja"><h3>&#9881;&#65039; Botones de arriba</h3>' +
+      '<div style="font-size:.8rem;color:#aaa;margin-bottom:8px">Elige dónde va cada uno: a la vista en la barra, o guardado dentro de «⋯ Más».</div>' +
+      todos.map(function(b, i){ var m = enMas.indexOf(claveDe(b)) >= 0;
+        return '<div class="f"><span>' + esc(nombreDe(b)) + '</span><button data-i="' + i + '" data-a="barra" class="' + (m ? '' : 'on') + '">Barra</button><button data-i="' + i + '" data-a="mas" class="' + (m ? 'on' : '') + '">En Más</button></div>'; }).join('') +
+      '<div style="display:flex;justify-content:space-between;margin-top:12px"><button id="barra-def" style="font-family:inherit;border:1px solid #666;background:transparent;color:#aaa;border-radius:8px;padding:6px 12px;cursor:pointer">Como venía</button>' +
+      '<button id="barra-ok" style="font-family:inherit;border:0;background:#5b9bd5;color:#fff;border-radius:8px;padding:7px 16px;cursor:pointer;font-weight:700">Listo</button></div></div>';
+    ov.querySelectorAll('.f button').forEach(function(x){ x.addEventListener('click', function(){
+      var b = todos[+x.dataset.i], k = claveDe(b);
+      enMas = enMas.filter(function(z){ return z !== k; }); if (x.dataset.a === 'mas') enMas.push(k);
+      try { localStorage.setItem('rbarra', JSON.stringify(enMas)); } catch(e){}
+      colocar(); pintarElegir(); }); });
+    ov.querySelector('#barra-def').addEventListener('click', function(){ enMas = POR_DEFECTO.slice(); try { localStorage.setItem('rbarra', JSON.stringify(enMas)); } catch(e){} colocar(); pintarElegir(); });
+    ov.querySelector('#barra-ok').addEventListener('click', function(){ ov.classList.remove('show'); });
+  }
+  elegir.addEventListener('click', function(){ panel.classList.remove('show'); pintarElegir(); ov.classList.add('show'); });
+})();
+
+/* Después de «Hacer horario», los días que se cierra antes (o no se abre)
+   quedan recortados igual que al poner la regla. */
+(function(){
+  var orig = window.planRellenar; if (typeof orig !== 'function') return;
+  window.planRellenar = function(){
+    var r = orig.apply(this, arguments);
+    try { (cargarPlan().cierres || []).forEach(aplicarCierre); } catch(e){}
+    return r;
+  };
 })();
