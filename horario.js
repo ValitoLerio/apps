@@ -7175,16 +7175,26 @@ function guardarFotos(){ try { localStorage.setItem('rfotos', JSON.stringify(FOT
 function fotDos(n){ return (n < 10 ? '0' : '') + n; }
 function fotClave(l){ return l.getFullYear() + '-' + fotDos(l.getMonth() + 1) + '-' + fotDos(l.getDate()); }
 function fotDeClave(k){ var t = k.split('-'); return new Date(+t[0], +t[1] - 1, +t[2]); }
-var fotLunes = null, fotImagen = null, fotLectura = null;
+var fotLunes = null, fotImagen = null, fotLectura = null, fotPos = {x: 0, y: 0};
+function fotColocar(){
+  var c = document.querySelector('#fotov .caja'); if (!c) return;
+  /* que no se pierda del todo fuera de la pantalla: siempre queda a la vista un trozo del título */
+  var w = c.offsetWidth, vw = window.innerWidth, vh = window.innerHeight, x0 = (vw - w) / 2;
+  fotPos.x = Math.max(-x0 - w + 120, Math.min(vw - x0 - 120, fotPos.x));
+  fotPos.y = Math.max(-14, Math.min(vh - 60, fotPos.y));
+  c.style.transform = 'translate(' + fotPos.x + 'px,' + fotPos.y + 'px)';
+}
 var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.conectado()); };
 
 (function(){
   var st = document.createElement('style');
   st.textContent =
-    '#fotov{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:950;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:14px 8px}' +
+    '#fotov{position:fixed;inset:0;background:transparent;z-index:950;display:none;align-items:flex-start;justify-content:center;overflow:hidden;padding:14px 8px;pointer-events:none}' +
     '#fotov.show{display:flex}' +
-    '#fotov .caja{background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(980px,100%);font-family:"DM Sans",sans-serif}' +
-    '#fotov h3{margin:0 0 10px;font-family:"Playfair Display",serif;font-size:1.25rem}' +
+    '#fotov .caja{pointer-events:auto;position:relative;background:#1c1a16;color:#eee;border:1px solid #444;border-radius:12px;padding:18px 18px 16px;width:min(980px,100%);max-height:calc(100vh - 28px);overflow:auto;box-sizing:border-box;font-family:"DM Sans",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.6)}' +
+    '#fotov h3{margin:0 0 10px;font-family:"Playfair Display",serif;font-size:1.25rem;cursor:move;user-select:none;touch-action:none}' +
+    '#fotov h3 .arr{font-family:"DM Sans",sans-serif;font-size:.75rem;color:#999;font-weight:400;margin-left:10px}' +
+    '#fotov img.fot{cursor:move;touch-action:none;user-select:none;-webkit-user-drag:none}' +
     '#fotov button{font-family:"DM Sans",sans-serif;cursor:pointer;border-radius:8px;border:1px solid #666;background:transparent;color:#ddd;padding:7px 12px;font-size:.9rem}' +
     '#fotov button.si{background:linear-gradient(#f0d472,#c9a84c);color:#241c08;border-color:#f0d472;font-weight:700}' +
     '#fotov .fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}' +
@@ -7203,8 +7213,24 @@ var fotConSync = function(){ return !!(window.Sync && Sync.conectado && Sync.con
     'th .fotico{cursor:pointer;margin-left:3px;font-size:.8em;filter:saturate(1.3)}';
   document.head.appendChild(st);
   var ov = document.createElement('div'); ov.id = 'fotov';
-  ov.addEventListener('click', function(e){ if (e.target === ov) cerrarFotos(); });
   document.body.appendChild(ov);
+  /* La ventana se arrastra (por el título o por la foto) para ver el horario de detrás */
+  var arr = null;
+  ov.addEventListener('pointerdown', function(e){
+    var t = e.target;
+    if (!(t.closest && (t.closest('#fotov h3') || t.closest('#fotov img.fot')))) return;
+    e.preventDefault();
+    arr = {x: e.clientX - fotPos.x, y: e.clientY - fotPos.y, id: e.pointerId};
+    try { t.setPointerCapture(e.pointerId); } catch(_){}
+  });
+  ov.addEventListener('pointermove', function(e){
+    if (!arr || e.pointerId !== arr.id) return;
+    fotPos.x = e.clientX - arr.x; fotPos.y = e.clientY - arr.y; fotColocar();
+  });
+  var suelta = function(){ arr = null; };
+  ov.addEventListener('pointerup', suelta); ov.addEventListener('pointercancel', suelta);
+  ov.addEventListener('dragstart', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && ov.classList.contains('show')) cerrarFotos(); });
   /* Boton en la barra de arriba, al lado de Imprimir */
   var imp = Array.prototype.filter.call(document.querySelectorAll('button.tbtn'), function(b){ return /abrirImprimir/.test(b.getAttribute('onclick') || ''); })[0];
   if (imp && !document.getElementById('fotBtn')) {
@@ -7230,7 +7256,7 @@ function pintarFotos(){
   var ov = document.getElementById('fotov'), k = fotClave(fotLunes), ya = FOTOS[k] || [];
   var semanas = Object.keys(FOTOS).filter(function(x){ return (FOTOS[x] || []).length; }).sort().reverse();
   ov.innerHTML = '<div class="caja">' +
-    '<h3>&#128247; Foto de horario</h3>' +
+    '<h3>&#128247; Foto de horario<span class="arr">&#10021; arrastra para mover</span></h3>' +
     '<div class="fila" style="justify-content:center"><button onclick="fotMover(-1)">&#9664;</button><span class="sem">Semana ' + esc(rangoSemana(fotLunes)) + '</span><button onclick="fotMover(1)">&#9654;</button></div>' +
     '<div class="fila"><label class="si" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:linear-gradient(#f0d472,#c9a84c);color:#241c08;border-radius:8px;padding:8px 14px;font-weight:700">&#128247; Elegir o hacer foto' +
       '<input type="file" accept="image/*" id="fot-file" style="display:none"></label>' +
@@ -7241,6 +7267,7 @@ function pintarFotos(){
     (semanas.length ? '<div class="lista nota" style="margin-top:10px">Semanas con foto: ' + semanas.map(function(x){ return '<button onclick="abrirFotos(fotDeClave(\'' + x + '\'))">' + esc(rangoSemana(fotDeClave(x))) + '</button>'; }).join('') + '</div>' : '') +
     '<div class="fila" style="justify-content:flex-end;margin-top:12px"><button onclick="cerrarFotos()">Cerrar</button></div></div>';
   document.getElementById('fot-file').addEventListener('change', fotElegida);
+  fotColocar();
   if (fotImagen) pintarZona();
   else if (ya.length) fotVer(k, ya.length - 1);
 }
