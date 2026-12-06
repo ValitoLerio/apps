@@ -3722,9 +3722,10 @@ function iniciarHorario(){
   load(); loadTheme(); aplicarAncho(); aplicarAlto();
   // Las vacaciones que quedaran en el cajon viejo pasan al horario.
   var pasadas = migrarVacacionesViejas();
-  // Se abre por el mes al que pertenece hoy, que ya no es el del
-  // calendario: los primeros dias de septiembre son todavia de agosto.
-  var ahora = mesDeFecha(new Date());
+  // Se abre por el mes del calendario en que estamos (en diciembre,
+  // diciembre), aunque los primeros dias aun sean del horario del mes
+  // anterior: ese mes queda a un toque en la barra de los meses.
+  var hoyA = new Date(), ahora = {y: hoyA.getFullYear(), m: hoyA.getMonth()};
   curM = ahora.m;
   var yr = document.getElementById('yr');
   if (yr && [].some.call(yr.options, function(o){ return +o.value === ahora.y; })) {
