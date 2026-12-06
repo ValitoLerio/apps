@@ -5752,7 +5752,7 @@ function pintarPeticiones(){
       '<div id="pet-rest" style="margin-top:6px;display:none;flex-wrap:wrap;gap:6px;align-items:center">' +
         '<select id="pr-t" onchange="document.getElementById(\'pr-h\').style.display=this.value===\'cierra\'?\'\':\'none\'" style="' + inp + '"><option value="cierra">Se cierra a las</option><option value="cerrado">Cerrado todo el día</option></select>' +
         '<input id="pr-h" type="time" value="19:00" style="' + inp + '">' +
-        '<span style="font-size:.8rem;color:var(--text2)">el día</span><input id="pr-d" type="date" value="' + isoDe(new Date()) + '" style="' + inp + '">' +
+        '<span style="font-size:.8rem;color:var(--text2)">el día</span><input id="pr-d" type="date" value="" style="' + inp + ';border-color:#e8a020">' +
         '<input id="pr-n" type="text" placeholder="Motivo (Nochebuena…)" style="' + inp + ';flex:1;min-width:140px">' +
       '</div>' +
       '<button type="button" class="bs" style="margin-top:8px;padding:6px 16px;font-size:.8rem;background:var(--gold);color:var(--bg);border-color:var(--gold)" onclick="petVAnadir()">Añadir</button>' +
@@ -5894,7 +5894,7 @@ function aplicarCierre(c){
     var cel = sched[y] && sched[y][m] && sched[y][m][s.id] && sched[y][m][s.id][d];
     if (!cel || cel.estado !== 'trabajo' || !cel.inicio) return;
     var a = aMin(cel.inicio), b = aMin(cel.fin || cel.inicio); if (b <= a) b += 1440;
-    if (lim === -1 || a >= lim - 30) { sched[y][m][s.id][d] = {estado:'libre', nota: c.t === 'cerrado' ? 'Cerrado' : 'Cierra a las ' + String(c.h).replace(/:00$/, '')}; n++; return; }
+    if (lim === -1 || lim - a < 180) {   /* le quedarían menos de 3 horas: ese día no viene */ sched[y][m][s.id][d] = {estado:'libre', nota: c.t === 'cerrado' ? 'Cerrado' : 'Cierra a las ' + String(c.h).replace(/:00$/, '')}; n++; return; }
     if (b > lim) { var mm = lim % 1440; cel.fin = (mm < 600 ? '0' : '') + Math.floor(mm / 60) + ':' + (mm % 60 < 10 ? '0' : '') + (mm % 60); n++; }
   });
   if (n) { save(); renderAll(); }
@@ -5902,7 +5902,9 @@ function aplicarCierre(c){
 }
 function petCierreAnadir(){
   var t = document.getElementById('pr-t').value, h = document.getElementById('pr-h').value, d = document.getElementById('pr-d').value, nota = document.getElementById('pr-n').value.trim();
-  if (!d || (t === 'cierra' && !h)) { alert('Falta el día o la hora.'); return; }
+  if (!d) { alert('Elige el día.'); return; }
+  if (t === 'cierra' && !h) { alert('Falta la hora.'); return; }
+  if (!confirm('Todo el restaurante: ' + cierreTexto({d: d, t: t, h: h}) + '. ¿Lo pongo?')) return;
   var p = cargarPlan(); p.cierres = (p.cierres || []).filter(function(x){ return x.d !== d; });
   var c = {d: d, t: t, h: t === 'cierra' ? h : '', nota: nota};
   p.cierres.push(c); guardarPlan(p);
