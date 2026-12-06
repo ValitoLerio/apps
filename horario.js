@@ -7634,3 +7634,13 @@ function fotPasar(){
     return r;
   };
 })();
+
+/* En la barra de arriba (fondo oscuro) el mes y «Peticiones» se leían
+   mal: el mes cogía el color del tema (azul oscuro). Ahora van claros. */
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '.topbar .topbar-title,.topbar .topbar-title #myl{color:#fff3cf!important;font-weight:700;font-size:1rem;letter-spacing:.01em;text-shadow:0 1px 2px rgba(0,0,0,.6)}';
+  document.head.appendChild(st);
+  var b = Array.prototype.filter.call(document.querySelectorAll('button.tbtn'), function(x){ return (x.getAttribute('onclick') || '') === 'abrirPeticiones()'; })[0];
+  if (b) b.style.cssText += ';border-color:#e3c48f;color:#fff3cf;background:rgba(227,196,143,.14);font-weight:600';
+})();
