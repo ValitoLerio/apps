@@ -456,14 +456,13 @@ function calcular(){
   lines.push('➕ Ingreso ' + fmtMes(mes) + ':    *+ ' + fmt(cuota) + ' €*');
   lines.push('📊 Total disponible:      *' + fmt(totalFavor) + ' €*');
 
-  if(totalConsumo > 0){
-    lines.push('');
-    lines.push('🔻 *Gastos del mes:*');
-    if(cal.costeCob > 0)  lines.push('   🔥 Calefacción:    *- ' + fmt(cal.costeCob) + ' €*');
-    if(agua.costeCob > 0) lines.push('   💧 Agua caliente:  *- ' + fmt(agua.costeCob) + ' €*');
-    if(elec.costeCob > 0) lines.push('   ⚡ Electricidad:   *- ' + fmt(elec.costeCob) + ' €*');
-    lines.push('   Total gastos:      *- ' + fmt(totalConsumo) + ' €*');
-  }
+  /* Los consumos salen siempre, aunque ese mes sean 0 */
+  lines.push('');
+  lines.push('🔻 *Consumos del mes:*');
+  lines.push('   🔥 Calefacción:    *- ' + fmt(cal.costeCob||0) + ' €*');
+  lines.push('   💧 Agua caliente:  *- ' + fmt(agua.costeCob||0) + ' €*');
+  lines.push('   ⚡ Electricidad:   *- ' + fmt(elec.costeCob||0) + ' €*');
+  lines.push('   Total consumos:    *- ' + fmt(totalConsumo) + ' €*');
   if(abono>0){ lines.push(''); lines.push('↩️ Abonado al inquilino:  *- ' + fmt(abono) + ' €*'); }
 
   lines.push('');
@@ -688,14 +687,13 @@ function textoReciboCompleto(m){
   lines.push('➕ Ingreso ' + fmtMes(m.mes) + ':    *+ ' + fmt(cuota) + ' €*');
   lines.push('📊 Total disponible:      *' + fmt(totalFavor) + ' €*');
 
-  if(totalConsumo>0){
-    lines.push('');
-    lines.push('🔻 *Gastos del mes:*');
-    if((m.cal_cob||0)>0)  lines.push('   🔥 Calefacción:    *- ' + fmt(m.cal_cob) + ' €*');
-    if((m.agua_cob||0)>0) lines.push('   💧 Agua caliente:  *- ' + fmt(m.agua_cob) + ' €*');
-    if((m.elec_cob||0)>0) lines.push('   ⚡ Electricidad:   *- ' + fmt(m.elec_cob) + ' €*');
-    lines.push('   Total gastos:      *- ' + fmt(totalConsumo) + ' €*');
-  }
+  /* Los consumos salen siempre, aunque ese mes sean 0 */
+  lines.push('');
+  lines.push('🔻 *Consumos del mes:*');
+  lines.push('   🔥 Calefacción:    *- ' + fmt(m.cal_cob||0) + ' €*');
+  lines.push('   💧 Agua caliente:  *- ' + fmt(m.agua_cob||0) + ' €*');
+  lines.push('   ⚡ Electricidad:   *- ' + fmt(m.elec_cob||0) + ' €*');
+  lines.push('   Total consumos:    *- ' + fmt(totalConsumo) + ' €*');
   if(m.abono>0){ lines.push(''); lines.push('↩️ Abonado al inquilino:  *- ' + fmt(m.abono) + ' €*'); }
 
   lines.push('');
@@ -1356,10 +1354,9 @@ function dibujarFactura(datos, lienzo){
   const ant=datos.saldoFavAnt;
   linea('Saldo anterior'+(ant<-0.004?' (a favor del propietario)':''), ant, ant<-0.004?RD:DK, ant<-0.004);
   linea('Aportación del mes', datos.cuota, DK);
-  if(datos.cal>0)  linea('Calefacción', datos.cal, RD, true);
-  if(datos.agua>0) linea('Agua caliente', datos.agua, RD, true);
-  if(datos.elec>0) linea('Electricidad', datos.elec, RD, true);
-  if(!(datos.totalConsumo>0)) linea('Consumos del mes', 0, MD);
+  linea('Calefacción', datos.cal||0, (datos.cal>0)?RD:MD, datos.cal>0);
+  linea('Agua caliente', datos.agua||0, (datos.agua>0)?RD:MD, datos.agua>0);
+  linea('Electricidad', datos.elec||0, (datos.elec>0)?RD:MD, datos.elec>0);
   if(datos.abono>0) linea('Abonado al arrendatario', datos.abono, RD, true);
   y+=6; ln(y,LN);
   const sf=datos.saldoFinal, pos=sf>0.004, neg=sf<-0.004;
