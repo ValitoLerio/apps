@@ -1382,6 +1382,18 @@ function dibujarFactura(datos, lienzo){
   t(pos?'Saldo a favor del arrendatario':neg?'Saldo a favor del propietario':'Cuenta al día',L+14,y+28,pos?AC:(neg?RD:MD),13.5,700);
   t(eur(Math.abs(sf)),R-14,y+28,pos?AC:(neg?RD:MD),15,700,'right');
   y+=44;
+  if(datos.paraMi===true){
+  /* Gasto mensual de consumo, mes a mes (solo en mi copia) */
+  y+=44;
+  t('GASTO MENSUAL DE CONSUMO',L,y,AC,10.5,700,'left',1.6);
+  y+=10; ln(y,AC,1.2);
+  const hist=historialConsumo(datos.codigo).concat([{mes:datos.codigo, gasto:datos.totalConsumo||0}]);
+  let totH=0;
+  hist.forEach(r=>{ totH+=r.gasto; y+=26; t(fmtMes(r.mes),L,y,MD,12.5,400); t(eur(r.gasto),R,y,DK,12.5,500,'right'); y+=8; });
+  y+=6; ln(y,LN);
+  y+=26; t('Total gastado ('+hist.length+' mes'+(hist.length!==1?'es':'')+')',L,y,DK,13,600); t(eur(totH),R,y,DK,13,700,'right');
+  y+=8;
+  }
   if(datos.numMeses>0){
     y+=22;
     t('El fondo de consumos se regulariza con el gasto real. Meses acumulados: '+datos.numMeses+'.',L,y,LT,11,400);
@@ -1940,7 +1952,7 @@ function inqDelMes(mes){
 }
 
 function dibujarPropietario(d, cv){
-  const SC=2, W=680, H=1700;
+  const SC=2, W=680, H=1800+34*(historialConsumo(d.codigo).length+1);
   cv.width=W*SC; cv.height=H*SC; cv.style.width=W+'px';
   const c=cv.getContext('2d'); c.scale(SC,SC);
   const AC='#1f4d3a', ACL='#eef4f0', DK='#1b1f1d', MD='#4d5551', LT='#8a918d', LN='#e3e6e4';
@@ -2042,6 +2054,17 @@ function dibujarPropietario(d, cv){
     y+=44;
     y+=22; t('Es dinero del inquilino que guardo para sus consumos: no es beneficio.',L,y,LT,11,400);
   }
+
+  /* Gasto mensual de consumo, mes a mes (solo en mi copia) */
+  y+=44;
+  t('GASTO MENSUAL DE CONSUMO',L,y,AC,10.5,700,'left',1.6);
+  y+=10; ln(y,AC,1.2);
+  const hist=historialConsumo(d.codigo).concat([{mes:d.codigo, gasto:d.cob||0}]);
+  let totH=0;
+  hist.forEach(r=>{ totH+=r.gasto; y+=26; t(fmtMes(r.mes),L,y,MD,12.5,400); t(eur(r.gasto),R,y,DK,12.5,500,'right'); y+=8; });
+  y+=6; ln(y,LN);
+  y+=26; t('Total gastado ('+hist.length+' mes'+(hist.length!==1?'es':'')+')',L,y,DK,13,600); t(eur(totH),R,y,DK,13,700,'right');
+  y+=8;
 
   y+=40; ln(y,LN); y+=24;
   t('Piso Soldeu · copia interna · '+d.codigo,L,y,LT,10.5,400);
