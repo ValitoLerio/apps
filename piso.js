@@ -1246,7 +1246,8 @@ function importarDatos(event){
 // ── FACTURA VISUAL PROFESIONAL ────────────────────────────────────────────────
 /* Recibo simple: solo conceptos y total, sin la cuenta de consumos (ni
    gastos del mes ni saldo anterior). Se elige al mandarlo. */
-/* Al inquilino SIEMPRE la simple (alquiler + consumo + total).
+/* Al inquilino: alquiler + consumo + total, y debajo los consumos del
+   mes (calefacción, agua caliente, luz), sin el saldo.
    La completa de siempre es para Lito: se le guarda al mandar. */
 var reciboSimple=true;
 function ponerReciboSimple(v){
@@ -1370,6 +1371,23 @@ function dibujarFactura(datos, lienzo){
     y+=22;
     t('El fondo de consumos se regulariza con el gasto real. Meses acumulados: '+datos.numMeses+'.',L,y,LT,11,400);
   }
+  } else {
+  /* La del inquilino lleva los consumos del mes (lo que ha gastado de
+     calefacción, agua caliente y luz), sin el saldo de la cuenta. */
+  y+=52;
+  t('CONSUMOS DEL MES',L,y,AC,10.5,700,'left',1.6);
+  y+=10; ln(y,AC,1.2);
+  function lineaC(txt,val,fuerte){
+    y+=28;
+    t(txt,L,y,fuerte?DK:MD,13,fuerte?600:400);
+    t(eur(val||0),R,y,DK,13,fuerte?700:500,'right');
+    y+=10;
+  }
+  lineaC('Calefacción', datos.cal);
+  lineaC('Agua caliente', datos.agua);
+  lineaC('Electricidad', datos.elec);
+  y+=6; ln(y,LN);
+  lineaC('Total consumos', datos.totalConsumo, true);
   }
 
   // ── Pie
