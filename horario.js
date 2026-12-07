@@ -755,6 +755,7 @@ function leyendaFiestas(){
 function renderAll() {
   try { nuevosDiciembre(); } catch(e){}
   try { cierre24seis(); } catch(e){}
+  try { cierre31seis(); } catch(e){}
   var yr = document.getElementById('yr');
   if (yr) {
     var yNuevo = parseInt(yr.value);
@@ -6041,6 +6042,18 @@ function cierre24seis(){
   if (!c) { c = {d:k, t:'cierra', h:'19:00', nota:'Nochebuena'}; p.cierres.push(c); }
   c.horas = 6;
   p._cierre24 = 1; guardarPlan(p);
+  if (aplicarCierre(c, true)) save();
+}
+/* Y el 31 igual: se cierra a las 7 de la tarde, 6 horas cada uno. */
+function cierre31seis(){
+  var p = cargarPlan(); if (p._cierre31 >= 1) return;
+  var y = 2026; if (!(sched[y] && sched[y][11] && Object.keys(sched[y][11]).length)) return;
+  var k = y + '-12-31';
+  p.cierres = p.cierres || [];
+  var c = p.cierres.filter(function(x){ return x.d === k; })[0];
+  if (!c) { c = {d:k, t:'cierra', h:'19:00', nota:'Nochevieja'}; p.cierres.push(c); }
+  c.t = 'cierra'; c.h = '19:00'; c.horas = 6;
+  p._cierre31 = 1; guardarPlan(p);
   if (aplicarCierre(c, true)) save();
 }
 function petCierreAnadir(){
