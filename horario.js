@@ -5996,7 +5996,7 @@ function petVerQuien(el){
 }
 /* Recorta lo ya puesto ese día: nadie sale más tarde del cierre; quien
    entraría después, ese día no viene. Si está cerrado, nadie trabaja. */
-function aplicarCierre(c, sinPintar){
+function aplicarCierre(c, sinPintar, rehacer){
   var f = deIso(c.d), y = f.getFullYear(), m = f.getMonth(), d = f.getDate(), n = 0;
   var lim = cierreEspecial({y:y, m:m, d:d});
   var hm = function(x){ x = x % 1440; return (x < 600 ? '0' : '') + Math.floor(x / 60) + ':' + (x % 60 < 10 ? '0' : '') + (x % 60); };
@@ -6004,22 +6004,34 @@ function aplicarCierre(c, sinPintar){
      esas horas: quien entra temprano sale antes, y quien no llegaría al
      cierre con sus horas entra antes para salir al cerrar. */
   if (+c.horas > 0 && lim > 0) {
-    var H = +c.horas * 60;
+    var H = +c.horas * 60, fecha = new Date(y, m, d), pl = cargarPlan();
+    var celDe = function(sid, k){ var f2 = new Date(y, m, d + k); return gcAt(sid, {y:f2.getFullYear(), m:f2.getMonth(), d:f2.getDate()}); };
+    var FUERA = {vacaciones:1, baja:1, ausencia:1};
     staff().forEach(function(s){
-      if (antesDeAlta(s, {y:y, m:m, d:d})) return;               /* aún no ha entrado */
+      if (hidden[s.id] || antesDeAlta(s, {y:y, m:m, d:d})) return;   /* oculto o aún no ha entrado */
       sched[y] = sched[y] || {}; sched[y][m] = sched[y][m] || {}; sched[y][m][s.id] = sched[y][m][s.id] || {};
-      var mes = sched[y][m][s.id];
-      var cel = mes[d] || (hidden[s.id] ? null : {estado:'libre', nota:'Cierra a las'});   /* vacío: también trabaja ese día */
-      if (!cel) return;
-      var a;
-      if (cel.estado === 'trabajo' && cel.inicio) a = aMin(cel.inicio);
-      else if (cel.estado === 'libre' && /^cierra a las/i.test(cel.nota || '')) a = lim - H;   /* los que se quitaron por el cierre, vuelven */
-      else return;
-      if (a < 7 * 60) a += 1440;
-      if (a + H > lim) a = lim - H;
+      var mes = sched[y][m][s.id], cel = mes[d];
+      var antes = celDe(s.id, -1), despues = celDe(s.id, 1);
+      if (rehacer) {
+        /* Se rehace el día entero mirando lo de alrededor: de vacaciones
+           si lo está el día antes y el de después; su fiesta, si cae ese
+           día; y si no, trabaja. */
+        if (antes && despues && FUERA[antes.estado] && antes.estado === despues.estado) { mes[d] = {estado:antes.estado, nota:''}; n++; return; }
+        var g = pl.gente && pl.gente[s.id], fd = (g && g.fest != null && g.fest !== '') ? +g.fest : (s.fijo && s.fijo.libra !== '' && s.fijo.libra != null ? +s.fijo.libra : -1);
+        if (fd === fecha.getDay()) { mes[d] = {estado:'festivo', nota:''}; n++; return; }
+        cel = null;
+      } else if (cel && cel.estado && cel.estado !== 'trabajo' && !(cel.estado === 'libre' && /^cierra a las/i.test(cel.nota || ''))) return;   /* fiesta, vacaciones... se quedan */
+      /* A qué hora entra: la suya de ese día, o si no la de su turno de
+         esa semana (el día antes o el de después). Los de mañana entran a
+         su hora y hacen sus horas; los de tarde y noche, hasta el cierre. */
+      var ref = null;
+      [cel, antes, despues, celDe(s.id, -2), celDe(s.id, 2)].some(function(x){ if (x && x.estado === 'trabajo' && x.inicio) { ref = aMin(x.inicio); return true; } return false; });
+      if (ref === null) { if (!cel) return; ref = lim - H; }
+      var a = ref < 7 * 60 ? ref + 1440 : ref;
+      if (a >= 11 * 60 || a + H > lim) a = lim - H;
       if (a < 7 * 60) a = 7 * 60;
-      var nuevo = {estado:'trabajo', inicio:hm(a), fin:hm(Math.min(a + H, lim)), nota: cel.estado === 'trabajo' ? (cel.nota || '') : ''};
-      if (cel.inicio !== nuevo.inicio || cel.fin !== nuevo.fin || cel.estado !== 'trabajo' || cel.inicio2) { mes[d] = nuevo; n++; }
+      var nuevo = {estado:'trabajo', inicio:hm(a), fin:hm(Math.min(a + H, lim)), nota: (cel && cel.estado === 'trabajo') ? (cel.nota || '') : ''};
+      if (!cel || cel.inicio !== nuevo.inicio || cel.fin !== nuevo.fin || cel.estado !== 'trabajo' || cel.inicio2) { mes[d] = nuevo; n++; }
     });
     if (n && !sinPintar) { save(); renderAll(); }
     return n;
@@ -6037,27 +6049,34 @@ function aplicarCierre(c, sinPintar){
 /* Lo que dijo Lito: el 24 de diciembre se cierra a las 7 de la tarde y
    cada uno hace 6 horas (una sola vez; luego se cambia en Peticiones). */
 function cierre24seis(){
-  var p = cargarPlan(); if (p._cierre24 >= 2) return;
-  var y = 2026; if (!(sched[y] && sched[y][11] && Object.keys(sched[y][11]).length)) return;   /* aún no han llegado los datos */
+  var p = cargarPlan(); if (p._cierre24 >= 3) return;
+  var y = 2026; if (!datosCargados(y, 11)) return;   /* aún no han llegado los datos */
   var k = y + '-12-24';
   p.cierres = p.cierres || [];
   var c = p.cierres.filter(function(x){ return x.d === k; })[0];
   if (!c) { c = {d:k, t:'cierra', h:'19:00', nota:'Nochebuena'}; p.cierres.push(c); }
   c.horas = 6;
-  p._cierre24 = 2; guardarPlan(p);
-  if (aplicarCierre(c, true)) save();
+  p._cierre24 = 3; guardarPlan(p);
+  if (aplicarCierre(c, true, true)) save();
 }
 /* Y el 31 igual: se cierra a las 7 de la tarde, 6 horas cada uno. */
+/* ¿Están ya los turnos de ese mes? (gc deja objetos vacíos al mirar) */
+function datosCargados(y, m){
+  var mes = sched[y] && sched[y][m]; if (!mes) return false;
+  var n = 0;
+  Object.keys(mes).forEach(function(sid){ Object.keys(mes[sid] || {}).forEach(function(d){ var c = mes[sid][d]; if (c && c.estado && +d !== 24 && +d !== 31) n++; }); });
+  return n >= 20;
+}
 function cierre31seis(){
-  var p = cargarPlan(); if (p._cierre31 >= 2) return;
-  var y = 2026; if (!(sched[y] && sched[y][11] && Object.keys(sched[y][11]).length)) return;
+  var p = cargarPlan(); if (p._cierre31 >= 3) return;
+  var y = 2026; if (!datosCargados(y, 11)) return;
   var k = y + '-12-31';
   p.cierres = p.cierres || [];
   var c = p.cierres.filter(function(x){ return x.d === k; })[0];
   if (!c) { c = {d:k, t:'cierra', h:'19:00', nota:'Nochevieja'}; p.cierres.push(c); }
   c.t = 'cierra'; c.h = '19:00'; c.horas = 6;
-  p._cierre31 = 2; guardarPlan(p);
-  if (aplicarCierre(c, true)) save();
+  p._cierre31 = 3; guardarPlan(p);
+  if (aplicarCierre(c, true, true)) save();
 }
 function petCierreAnadir(){
   var t = document.getElementById('pr-t').value, h = document.getElementById('pr-h').value, d = document.getElementById('pr-d').value, nota = document.getElementById('pr-n').value.trim();
