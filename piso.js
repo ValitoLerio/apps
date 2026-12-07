@@ -1683,7 +1683,8 @@ function elegirDestino(m, blob, nombre, movil, completa){
       ? navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(()=>true, ()=>false)
       : Promise.resolve(false);
     p.then(copiada=>{
-      if(!copiada){
+      /* Siempre se descarga también: si pegar no funciona, se arrastra. */
+      {
         const url=URL.createObjectURL(blob), a=document.createElement('a');
         a.href=url; a.download=nombre; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(()=>URL.revokeObjectURL(url), 4000);
@@ -1755,7 +1756,7 @@ function ventanaAbrirChat(nom, tel, copiada, nombre, guardadaCompleta){
       (copiada?'✅ Ya está copiada: lo ha hecho la app por ti':'⬇️ Factura descargada')+'</div>'+
     '<div style="margin-bottom:14px">'+
       (copiada
-        ? 'Abre el chat de <b>'+String(nom||bonitoTel(tel)).replace(/</g,'&lt;')+'</b>, haz clic donde se escribe, pulsa <b>'+pegar+'</b> y <b>Enviar</b>.'
+        ? 'Abre el chat de <b>'+String(nom||bonitoTel(tel)).replace(/</g,'&lt;')+'</b>, haz clic donde se escribe, pulsa <b>'+pegar+'</b> y <b>Enviar</b>.<br><span style="color:var(--muted);font-size:13px">Si al pegar no sale nada: está también en <b>Descargas</b> como <b>'+nombre+'</b>; arrástrala al chat.</span>'
         : 'Abre el chat, arrastra <b>'+nombre+'</b> (está en Descargas) y pulsa <b>Enviar</b>.')+'</div>'+
     (guardadaCompleta?'<div style="margin:-6px 0 14px;color:var(--muted);font-size:13px">📁 Tu factura completa está guardada en Descargas: <b>'+guardadaCompleta+'</b></div>':'')+
     '<a class="btn btn-primary btn-full" href="whatsapp://send?phone='+tel+'" style="display:block;text-align:center;background:#25D366;color:#0b3d24;padding:13px;font-size:15px;margin-bottom:8px;text-decoration:none">📱 Abrir en la app de WhatsApp</a>'+
