@@ -463,7 +463,6 @@ function calcular(){
   lines.push('   💧 Agua caliente:  *- ' + fmt(agua.costeCob||0) + ' €*');
   lines.push('   ⚡ Electricidad:   *- ' + fmt(elec.costeCob||0) + ' €*');
   lines.push('   Total consumos:    *- ' + fmt(totalConsumo) + ' €*');
-  lineasHistorial(lines, mes, totalConsumo);
   if(abono>0){ lines.push(''); lines.push('↩️ Abonado al inquilino:  *- ' + fmt(abono) + ' €*'); }
 
   lines.push('');
@@ -695,7 +694,6 @@ function textoReciboCompleto(m){
   lines.push('   💧 Agua caliente:  *- ' + fmt(m.agua_cob||0) + ' €*');
   lines.push('   ⚡ Electricidad:   *- ' + fmt(m.elec_cob||0) + ' €*');
   lines.push('   Total consumos:    *- ' + fmt(totalConsumo) + ' €*');
-  lineasHistorial(lines, m.mes, totalConsumo);
   if(m.abono>0){ lines.push(''); lines.push('↩️ Abonado al inquilino:  *- ' + fmt(m.abono) + ' €*'); }
 
   lines.push('');
@@ -1384,16 +1382,6 @@ function dibujarFactura(datos, lienzo){
   t(pos?'Saldo a favor del arrendatario':neg?'Saldo a favor del propietario':'Cuenta al día',L+14,y+28,pos?AC:(neg?RD:MD),13.5,700);
   t(eur(Math.abs(sf)),R-14,y+28,pos?AC:(neg?RD:MD),15,700,'right');
   y+=44;
-  /* Gasto mensual de consumo: lo de cada mes y el total */
-  y+=44;
-  t('GASTO MENSUAL DE CONSUMO',L,y,AC,10.5,700,'left',1.6);
-  y+=10; ln(y,AC,1.2);
-  const hist=(datos.historial||[]).concat([{mes:datos.codigo, gasto:datos.totalConsumo||0}]);
-  let totH=0;
-  hist.forEach(r=>{ totH+=r.gasto; y+=26; t(fmtMes(r.mes),L,y,MD,12.5,400); t(eur(r.gasto),R,y,DK,12.5,500,'right'); y+=8; });
-  y+=6; ln(y,LN);
-  y+=26; t('Total gastado ('+hist.length+' mes'+(hist.length!==1?'es':'')+')',L,y,DK,13,600); t(eur(totH),R,y,DK,13,700,'right');
-  y+=8;
   if(datos.numMeses>0){
     y+=22;
     t('El fondo de consumos se regulariza con el gasto real. Meses acumulados: '+datos.numMeses+'.',L,y,LT,11,400);
