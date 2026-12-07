@@ -496,7 +496,7 @@ function porAlbum(l){
       var n = por[k].filter(function(p){ return p.tengo !== false; }).reduce(function(a, p){ return a + cuantas(p); }, 0);
       return '<button type="button" class="btn sm" data-al="' + esc(k) + '" aria-pressed="' + (!buscando && k === sel) + '">' + esc(k) + ' <span style="opacity:.7;font-weight:500">' + n + '</span></button>';
     }).join("") + '<button type="button" class="btn sm" data-al="__todos" aria-pressed="' + (!buscando && sel === "__todos") + '">Todos</button>' +
-    '<button type="button" class="btn sm" onclick="ventanaAlbumes()" title="Cambiar el nombre, quitar o crear álbumes">⚙️ Álbumes</button></div>';
+    '<button type="button" class="btn sm" data-albumes="1" title="Cambiar el nombre, quitar o crear álbumes">⚙️ Álbumes</button></div>';
   return chips + ver.map(function(a){
     var hs = {}; por[a].forEach(function(p){ var h = p.hoja || "¿?"; (hs[h] = hs[h] || []).push(p); });
     var tiene = por[a].filter(function(p){ return p.tengo !== false; }), nf = por[a].length - tiene.length;
@@ -980,6 +980,7 @@ $("#bandeja").addEventListener("click", function(e){
   if (fa) { var x = fa.dataset.falta.split("|"); nueva({preset: {ambito: "euro", pais: x[0], anio: x[1], valor: 2, conmemorativa: true, notas: x[2]}}, "moneda"); return; }
   var cf = e.target.closest("[data-cole-falta]");
   if (cf) { var z = cf.dataset.coleFalta.split("|"); nueva({preset: {ambito: "euro", pais: z[0], anio: z[1], valor: +z[2], notas: z[3]}}, "moneda"); return; }
+  if (e.target.closest("[data-albumes]")) { ventanaAlbumes(); return; }
   var al = e.target.closest("#albumVista button[data-al]");
   if (al) { libro.ajustes.albumVista = al.dataset.al; if (q) { q = ""; $("#busca").value = ""; } pintar(); window.scrollTo({top: $("#bandeja").getBoundingClientRect().top + scrollY - 80, behavior: "smooth"}); return; }
   var r = e.target.closest("#repeVista button");
