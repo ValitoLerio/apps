@@ -119,6 +119,29 @@ function paisBueno(t){
   for (var i = 0; i < todos.length; i++) if (norm(todos[i]) === k) return todos[i];
   return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 }
+/* Todos los álbumes para elegir: los que ya tienen monedas y los que
+   se han creado nuevos (aunque aún estén vacíos), y al final «Nuevo». */
+function todosAlbumes(){
+  var a = {}; albumes().forEach(function(x){ a[x] = 1; });
+  (libro.ajustes.albumesExtra || []).forEach(function(x){ if (x) a[x] = 1; });
+  return Object.keys(a).sort(function(x,y){ return x.localeCompare(y,"es",{numeric:true}); });
+}
+function opcionesAlbum(sel){
+  var l = todosAlbumes(); if (sel && l.indexOf(sel) < 0) l.push(sel);
+  return (sel ? '' : '<option value="">— Elige álbum —</option>') +
+    l.map(function(x){ return '<option value="' + esc(x) + '"' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join("") +
+    '<option value="__nuevo">➕ Nuevo álbum…</option>';
+}
+function albumNuevo(selEl, antes){
+  var l = todosAlbumes(), n = l.length + 1;
+  var nom = prompt("Nombre del álbum nuevo:", "Álbum " + n);
+  nom = (nom || "").trim();
+  if (!nom) { selEl.value = antes || ""; return; }
+  libro.ajustes.albumesExtra = libro.ajustes.albumesExtra || [];
+  if (libro.ajustes.albumesExtra.indexOf(nom) < 0) libro.ajustes.albumesExtra.push(nom);
+  try { guardarTodo(); } catch(e){}
+  selEl.innerHTML = opcionesAlbum(nom); selEl.value = nom;
+}
 function albumes(){ var a={}; libro.piezas.forEach(function(p){ if (p.album) a[p.album]=1; }); return Object.keys(a).sort(function(x,y){ return x.localeCompare(y,"es",{numeric:true}); }); }
 
 var repeVista = libro.ajustes.repeVista === "todas" ? "todas" : "pais";
@@ -541,8 +564,7 @@ function formHTML(p){
         '<button type="button" class="btn sm" data-s="album" aria-pressed="' + (!p.caja && !p.repe) + '">📖 En un álbum</button>' +
         '<button type="button" class="btn sm" data-s="repe" aria-pressed="' + !!p.repe + '">🔁 Repetidas</button></div>' +
       '<div class="rej3" id="f_sitioAlbum">' +
-      '<label>Álbum<input id="f_album" list="f_albumes" autocomplete="off" value="' + esc(p.album || "") + '" placeholder="Azul, 1, Euros…">' +
-        '<datalist id="f_albumes">' + albumes().map(function(x){ return '<option value="' + esc(x) + '">'; }).join("") + '</datalist></label>' +
+      '<label>Álbum<select id="f_album">' + opcionesAlbum(p.album || "") + '</select></label>' +
       '<label>Hoja<input id="f_hoja" inputmode="numeric" value="' + esc(p.hoja || "") + '" placeholder="3"></label>' +
       '<label>Posición<input id="f_pos" inputmode="numeric" value="' + esc(p.pos || "") + '" placeholder="12"></label>' +
     '</div></div>' +
@@ -557,6 +579,8 @@ function prepararForm(p){
   }
   document.querySelectorAll("#f_sitio button").forEach(function(b){ b.addEventListener("click", function(){ fSitio = b.dataset.s; verSitio(); if (fSitio === "album") $("#f_album").focus(); }); });
   prepararForm.aRepetidas = function(){ fSitio = "repe"; verSitio(); };
+  var selA = $("#f_album"), antesA = selA ? selA.value : "";
+  if (selA) selA.addEventListener("change", function(){ if (selA.value === "__nuevo") albumNuevo(selA, antesA); antesA = selA.value; });
   verSitio();
   function ver(){
     var bil = fTipo === "billete";
@@ -684,7 +708,7 @@ function leerForm(p){
   n.caja = fSitio === "caja"; n.repe = fSitio === "repe";
   n.ceca = fTipo !== "billete" && conCeca(n.pais, n.ambito) ? (fCecas[0] || "") : "";
   var enAlbum = fSitio === "album";
-  n.album = enAlbum ? $("#f_album").value.trim() : ""; n.hoja = enAlbum ? $("#f_hoja").value.trim() : ""; n.pos = enAlbum ? $("#f_pos").value.trim() : "";
+  n.album = enAlbum ? ($("#f_album").value === "__nuevo" ? "" : $("#f_album").value.trim()) : ""; n.hoja = enAlbum ? $("#f_hoja").value.trim() : ""; n.pos = enAlbum ? $("#f_pos").value.trim() : "";
   return n;
 }
 function aviso(t){ var a = $("#aviso"); a.textContent = t; a.style.display = t ? "block" : "none"; clearTimeout(aviso.t); if (t) aviso.t = setTimeout(function(){ aviso(""); }, 4000); }
