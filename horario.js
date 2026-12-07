@@ -5816,8 +5816,12 @@ function pintarPeticiones(){
       '<span style="flex:1"><b style="color:var(--gold)">🏠 Todo el restaurante</b>: ' + esc(cierreTexto(c)) + '</span>' +
       '<button type="button" class="bs" title="Quitar" style="padding:2px 8px;color:#e87c6f;border-color:#e87c6f" onclick="petCierreQuitar(' + i + ')">✕</button></div>');
   });
+  var chip = function(id, txt, col){
+    return '<label style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border:1px solid var(--border);border-radius:14px;font-size:.78rem;cursor:pointer;color:' + col + ';white-space:nowrap">' +
+      '<input type="checkbox" value="' + id + '" onchange="petVerQuien(this)" style="margin:0">' + txt + '</label>';
+  };
   var gente = lista.filter(function(s){ var g = p.gente[s.id]; return !(g && g.grupo === 'no'); }).map(function(s){
-    return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
+    return chip(s.id, esc(s.name), RCOL[s.role] || 'var(--text)'); }).join('');
   var fila = planPetFila('', {t:'libre', cu:'dia', d1:isoDe(new Date())}, 0, inp).replace(/<button type="button" class="bs" title="Quitar"[^]*?<\/button>/, '');
   cuerpo.innerHTML =
     '<div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;flex:1">Peticiones</h3>' +
@@ -5829,8 +5833,8 @@ function pintarPeticiones(){
       '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="pet-texto" type="text" placeholder="Escribe la petición…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();petEntender()}" style="' + inp + ';flex:1">' +
         '<button type="button" class="bs" style="padding:5px 12px;font-size:.78rem" onclick="petEntender()">Entender</button></div>' +
       '<div id="pet-aviso" style="font-size:.74rem;color:var(--text2);margin-bottom:6px"></div>' +
-      '<label style="font-size:.8rem;color:var(--text2)">Quién <select data-regla="quien" onchange="petVerQuien()" style="' + inp + ';width:auto">' + gente +
-        '<option value="__rest">🏠 Todo el restaurante</option></select></label>' +
+      '<div style="font-size:.8rem;color:var(--text2);margin-bottom:3px">Quién <span style="font-size:.72rem">(puedes marcar varios)</span></div>' +
+      '<div data-regla="quien" style="display:flex;flex-wrap:wrap;gap:5px">' + gente + chip('__rest', '🏠 Todo el restaurante', 'var(--gold)') + '</div>' +
       '<div id="pet-fila">' + fila + '</div>' +
       '<div id="pet-rest" style="margin-top:6px;display:none;flex-wrap:wrap;gap:6px;align-items:center">' +
         '<select id="pr-t" onchange="document.getElementById(\'pr-h\').style.display=this.value===\'cierra\'?\'\':\'none\'" style="' + inp + '"><option value="cierra">Se cierra a las</option><option value="cerrado">Cerrado todo el día</option></select>' +
@@ -5905,7 +5909,8 @@ function petInterpretar(texto){
   /* «Libra» sin fecha ni día de la semana: no puede ser siempre */
   if ((x.t === 'libre') && x.cu === 'siempre' && x.dow == null) { x.cu = 'dia'; x.d1 = isoDe(hoy); }
   if (x.t === 'otra' || /(medico|motivo|porque|por el|por la)/.test(t)) x.nota = String(texto).trim();
-  return {quien:quien, x:x};
+  var quienes = (x.con || x.salvo) ? (quien ? [quien] : []) : nombrados.map(function(s){ return s.id; });
+  return {quien:quien, quienes:quienes, x:x};
 }
 function petEntender(){
   var caja = document.getElementById('pet-nueva'); if (!caja) return;
@@ -5913,7 +5918,7 @@ function petEntender(){
   if (petEntenderCierre(txt)) return;
   var r = petInterpretar(txt), x = r.x;
   var poner = function(k, v){ var e = caja.querySelector('[data-p="' + k + '"]'); if (e) e.value = v == null ? '' : v; };
-  if (r.quien) caja.querySelector('[data-regla="quien"]').value = r.quien;
+  if (r.quienes.length) petPonerQuien(r.quienes);
   poner('t', x.t); poner('h', x.h || ''); if (x.con) poner('con', x.con);
   poner('cu', x.cu); poner('d1', x.d1 || ''); poner('d2', x.d2 || '');
   poner('dow', x.dow != null ? x.dow : ''); poner('nota', x.nota || '');
@@ -5921,9 +5926,9 @@ function petEntender(){
   planPetVer(caja.querySelector('[data-p="t"]'));
   planPetVer(caja.querySelector('[data-p="cu"]'));
   var aviso = document.getElementById('pet-aviso');
-  if (aviso) aviso.innerHTML = (!r.quien ? '<span style="color:#e8a020">No sé de quién es: elígelo. </span>' : '') +
+  if (aviso) aviso.innerHTML = (!r.quienes.length ? '<span style="color:#e8a020">No sé de quién es: márcalo. </span>' : '') +
     (x.t === 'otra' ? '<span style="color:#e8a020">No la he entendido: se queda como nota (no cambia el horario). Puedes elegir abajo qué es.</span>' :
-     'Mira que esté bien y dale a <b>Añadir</b>: <b>' + esc((r.quien ? nombrePet(r.quien) + ': ' : '') + petTexto(x)) + '</b>');
+     'Mira que esté bien y dale a <b>Añadir</b>: <b>' + esc((r.quienes.length ? r.quienes.map(nombrePet).join(', ') + ': ' : '') + petTexto(x)) + '</b>');
 }
 function petVGuardado(){
   /* Si Hacer horario está abierto, que se vea también allí */
@@ -5933,16 +5938,20 @@ function petVGuardado(){
 }
 function petVAnadir(){
   var caja = document.getElementById('pet-nueva'); if (!caja) return;
-  var sid = caja.querySelector('[data-regla="quien"]').value;
-  if (sid === '__rest') return petCierreAnadir();
-  var x = petLeer(caja)[0];
-  if (!sid || !x) { alert('Falta algo por rellenar (fecha, hora o persona).'); return; }
-  if (x.salvo) { x.salvo = x.salvo.filter(function(id){ return id !== sid; }); if (!x.salvo.length) delete x.salvo; }
+  var ids = petQuienes();
+  if (ids.indexOf('__rest') >= 0) return petCierreAnadir();
+  var x0 = petLeer(caja)[0];
+  if (!ids.length || !x0) { alert('Falta algo por rellenar (fecha, hora o persona).'); return; }
   var p = cargarPlan(); planPersonas(p);
-  p.gente[sid] = p.gente[sid] || {};
-  p.gente[sid].pet = (p.gente[sid].pet || []).concat([x]);
+  ids.forEach(function(sid){
+    var x = JSON.parse(JSON.stringify(x0));
+    if (x.salvo) { x.salvo = x.salvo.filter(function(id){ return id !== sid; }); if (!x.salvo.length) delete x.salvo; }
+    if (x.con === sid) return;                      /* no coincide consigo mismo */
+    p.gente[sid] = p.gente[sid] || {};
+    p.gente[sid].pet = (p.gente[sid].pet || []).concat([x]);
+  });
   guardarPlan(p);
-  toast('Petición puesta');
+  toast(ids.length > 1 ? 'Petición puesta a ' + ids.length : 'Petición puesta');
   petVGuardado();
 }
 /* ── Para todo el restaurante: un día se cierra antes o no se abre ──
@@ -5962,9 +5971,19 @@ function cierreTexto(c){
   var f = deIso(c.d), q = DC_FULL[f.getDay()].toLowerCase() + ' ' + f.getDate() + '/' + (f.getMonth() + 1);
   return (c.t === 'cerrado' ? 'cerrado todo el día el ' + q : 'el ' + q + ' se cierra a las ' + String(c.h).replace(/:00$/, '')) + (c.nota ? ' (' + c.nota + ')' : '');
 }
-function petVerQuien(){
+function petQuienes(){
+  return [].map.call(document.querySelectorAll('#pet-nueva [data-regla="quien"] input:checked'), function(e){ return e.value; });
+}
+function petPonerQuien(ids){
+  document.querySelectorAll('#pet-nueva [data-regla="quien"] input').forEach(function(e){ e.checked = ids.indexOf(e.value) >= 0; });
+  petVerQuien();
+}
+function petVerQuien(el){
   var q = document.querySelector('#pet-nueva [data-regla="quien"]'); if (!q) return;
-  var r = q.value === '__rest';
+  /* «Todo el restaurante» va solo: si se marca, se quitan las personas, y al revés */
+  if (el && el.checked) q.querySelectorAll('input').forEach(function(e){ if (e !== el && (el.value === '__rest' || e.value === '__rest')) e.checked = false; });
+  q.querySelectorAll('label').forEach(function(lb){ var c = lb.querySelector('input'); lb.style.borderColor = c.checked ? 'var(--gold)' : 'var(--border)'; lb.style.background = c.checked ? 'var(--surface2)' : 'transparent'; });
+  var r = petQuienes().indexOf('__rest') >= 0;
   document.getElementById('pet-fila').style.display = r ? 'none' : '';
   document.getElementById('pet-rest').style.display = r ? 'flex' : 'none';
 }
@@ -6011,7 +6030,7 @@ function petEntenderCierre(txt){
   if (md[2]) mes = /\d/.test(md[2]) ? +md[2] - 1 : meses.indexOf(md[2]);
   var f = new Date(hoy.getFullYear(), mes, +md[1]);
   if (f < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) { if (md[2]) f.setFullYear(f.getFullYear() + 1); else f = new Date(hoy.getFullYear(), mes + 1, +md[1]); }
-  var q = document.querySelector('#pet-nueva [data-regla="quien"]'); q.value = '__rest'; petVerQuien();
+  petPonerQuien(['__rest']);
   var cerrado = !mh && /cerrad/.test(t);
   document.getElementById('pr-t').value = cerrado ? 'cerrado' : 'cierra';
   document.getElementById('pr-h').style.display = cerrado ? 'none' : '';
