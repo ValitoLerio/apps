@@ -6006,8 +6006,11 @@ function aplicarCierre(c, sinPintar){
   if (+c.horas > 0 && lim > 0) {
     var H = +c.horas * 60;
     staff().forEach(function(s){
-      var mes = sched[y] && sched[y][m] && sched[y][m][s.id]; if (!mes) return;
-      var cel = mes[d]; if (!cel) return;
+      if (antesDeAlta(s, {y:y, m:m, d:d})) return;               /* aún no ha entrado */
+      sched[y] = sched[y] || {}; sched[y][m] = sched[y][m] || {}; sched[y][m][s.id] = sched[y][m][s.id] || {};
+      var mes = sched[y][m][s.id];
+      var cel = mes[d] || (hidden[s.id] ? null : {estado:'libre', nota:'Cierra a las'});   /* vacío: también trabaja ese día */
+      if (!cel) return;
       var a;
       if (cel.estado === 'trabajo' && cel.inicio) a = aMin(cel.inicio);
       else if (cel.estado === 'libre' && /^cierra a las/i.test(cel.nota || '')) a = lim - H;   /* los que se quitaron por el cierre, vuelven */
@@ -6034,26 +6037,26 @@ function aplicarCierre(c, sinPintar){
 /* Lo que dijo Lito: el 24 de diciembre se cierra a las 7 de la tarde y
    cada uno hace 6 horas (una sola vez; luego se cambia en Peticiones). */
 function cierre24seis(){
-  var p = cargarPlan(); if (p._cierre24 >= 1) return;
+  var p = cargarPlan(); if (p._cierre24 >= 2) return;
   var y = 2026; if (!(sched[y] && sched[y][11] && Object.keys(sched[y][11]).length)) return;   /* aún no han llegado los datos */
   var k = y + '-12-24';
   p.cierres = p.cierres || [];
   var c = p.cierres.filter(function(x){ return x.d === k; })[0];
   if (!c) { c = {d:k, t:'cierra', h:'19:00', nota:'Nochebuena'}; p.cierres.push(c); }
   c.horas = 6;
-  p._cierre24 = 1; guardarPlan(p);
+  p._cierre24 = 2; guardarPlan(p);
   if (aplicarCierre(c, true)) save();
 }
 /* Y el 31 igual: se cierra a las 7 de la tarde, 6 horas cada uno. */
 function cierre31seis(){
-  var p = cargarPlan(); if (p._cierre31 >= 1) return;
+  var p = cargarPlan(); if (p._cierre31 >= 2) return;
   var y = 2026; if (!(sched[y] && sched[y][11] && Object.keys(sched[y][11]).length)) return;
   var k = y + '-12-31';
   p.cierres = p.cierres || [];
   var c = p.cierres.filter(function(x){ return x.d === k; })[0];
   if (!c) { c = {d:k, t:'cierra', h:'19:00', nota:'Nochevieja'}; p.cierres.push(c); }
   c.t = 'cierra'; c.h = '19:00'; c.horas = 6;
-  p._cierre31 = 1; guardarPlan(p);
+  p._cierre31 = 2; guardarPlan(p);
   if (aplicarCierre(c, true)) save();
 }
 function petCierreAnadir(){
