@@ -463,6 +463,7 @@ function calcular(){
   lines.push('   💧 Agua caliente:  *- ' + fmt(agua.costeCob||0) + ' €*');
   lines.push('   ⚡ Electricidad:   *- ' + fmt(elec.costeCob||0) + ' €*');
   lines.push('   Total consumos:    *- ' + fmt(totalConsumo) + ' €*');
+  lineasHistorial(lines, mes, totalConsumo);
   if(abono>0){ lines.push(''); lines.push('↩️ Abonado al inquilino:  *- ' + fmt(abono) + ' €*'); }
 
   lines.push('');
@@ -694,6 +695,7 @@ function textoReciboCompleto(m){
   lines.push('   💧 Agua caliente:  *- ' + fmt(m.agua_cob||0) + ' €*');
   lines.push('   ⚡ Electricidad:   *- ' + fmt(m.elec_cob||0) + ' €*');
   lines.push('   Total consumos:    *- ' + fmt(totalConsumo) + ' €*');
+  lineasHistorial(lines, m.mes, totalConsumo);
   if(m.abono>0){ lines.push(''); lines.push('↩️ Abonado al inquilino:  *- ' + fmt(m.abono) + ' €*'); }
 
   lines.push('');
@@ -1241,6 +1243,23 @@ function importarDatos(event){
   reader.readAsText(file);
 }
 
+/* El gasto de consumo de cada mes desde que hay fondo (calefacción +
+   agua caliente + luz), para que el inquilino vea lo gastado mes a mes. */
+function historialConsumo(hastaMes){
+  const desde=cfg.cuotaDesde||'0000-00';
+  return [...meses].filter(r=>r.mes<hastaMes && r.mes>=desde).sort((a,b)=>a.mes<b.mes?-1:1)
+    .map(r=>({mes:r.mes, gasto:(r.cal_cob||0)+(r.agua_cob||0)+(r.elec_cob||0)}));
+}
+function lineasHistorial(lines, hastaMes, gastoEste){
+  const h=historialConsumo(hastaMes);
+  lines.push('');
+  lines.push('📉 *Gasto mensual de consumo:*');
+  h.forEach(r=>lines.push('   ' + fmtMes(r.mes) + ':  *' + fmt(r.gasto) + ' €*'));
+  lines.push('   ' + fmtMes(hastaMes) + ':  *' + fmt(gastoEste) + ' €*');
+  const tot=h.reduce((a,r)=>a+r.gasto,0)+gastoEste;
+  lines.push('   Total gastado (' + (h.length+1) + ' meses):  *' + fmt(tot) + ' €*');
+}
+
 // ── FACTURA VISUAL PROFESIONAL ────────────────────────────────────────────────
 /* Recibo simple: solo conceptos y total, sin la cuenta de consumos (ni
    gastos del mes ni saldo anterior). Se elige al mandarlo. */
@@ -1261,7 +1280,7 @@ function ponerReciboSimple(v){
 function dibujarFactura(datos, lienzo){
   const cv=lienzo||document.getElementById('factura-canvas');
   if(!cv) return;
-  const SC=2, W=620, H=1400;
+  const SC=2, W=620, H=1500+34*((datos.historial||[]).length+1);
   cv.width=W*SC; cv.height=H*SC;
   cv.style.width=W+'px';
   const c=cv.getContext('2d');
@@ -1365,6 +1384,16 @@ function dibujarFactura(datos, lienzo){
   t(pos?'Saldo a favor del arrendatario':neg?'Saldo a favor del propietario':'Cuenta al día',L+14,y+28,pos?AC:(neg?RD:MD),13.5,700);
   t(eur(Math.abs(sf)),R-14,y+28,pos?AC:(neg?RD:MD),15,700,'right');
   y+=44;
+  /* Gasto mensual de consumo: lo de cada mes y el total */
+  y+=44;
+  t('GASTO MENSUAL DE CONSUMO',L,y,AC,10.5,700,'left',1.6);
+  y+=10; ln(y,AC,1.2);
+  const hist=(datos.historial||[]).concat([{mes:datos.codigo, gasto:datos.totalConsumo||0}]);
+  let totH=0;
+  hist.forEach(r=>{ totH+=r.gasto; y+=26; t(fmtMes(r.mes),L,y,MD,12.5,400); t(eur(r.gasto),R,y,DK,12.5,500,'right'); y+=8; });
+  y+=6; ln(y,LN);
+  y+=26; t('Total gastado ('+hist.length+' mes'+(hist.length!==1?'es':'')+')',L,y,DK,13,600); t(eur(totH),R,y,DK,13,700,'right');
+  y+=8;
   if(datos.numMeses>0){
     y+=22;
     t('El fondo de consumos se regulariza con el gasto real. Meses acumulados: '+datos.numMeses+'.',L,y,LT,11,400);
@@ -1459,7 +1488,7 @@ function datosFacturaDeRecibo(m){
   return {
     mes:fmtMes(m.mes), codigo:m.mes, inq:cfg.inq||'(Inquilino)',
     alq:m.alq||0, cuota, saldoFavAnt:saldoAnt, numMeses, abono:m.abono||0,
-    cal, agua, elec, totalConsumo, totalFavor,
+    cal, agua, elec, totalConsumo, totalFavor, historial:historialConsumo(m.mes),
     saldoFinal:totalFavor-totalConsumo-(m.abono||0),
     cierre:cfg.cierre||'Muchas gracias 🙏', simple:reciboSimple
   };
@@ -2091,7 +2120,7 @@ function getDatosFactura(){
   return {
     mes:fmtMes(mes), codigo:mes, inq:cfg.inq||'(Inquilino)',
     alq,cuota,saldoFavAnt:saldoAnt,numMeses:mesesAnt.length,abono,
-    cal,agua,elec,totalConsumo,totalFavor,saldoFinal,
+    cal,agua,elec,totalConsumo,totalFavor,saldoFinal,historial:historialConsumo(mes),
     cierre:cfg.cierre||'Muchas gracias 🙏', simple:reciboSimple
   };
 }
