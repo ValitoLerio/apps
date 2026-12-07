@@ -495,7 +495,8 @@ function porAlbum(l){
   var chips = '<div class="chips" id="albumVista" style="margin:0 0 18px">' + keys.map(function(k){
       var n = por[k].filter(function(p){ return p.tengo !== false; }).reduce(function(a, p){ return a + cuantas(p); }, 0);
       return '<button type="button" class="btn sm" data-al="' + esc(k) + '" aria-pressed="' + (!buscando && k === sel) + '">' + esc(k) + ' <span style="opacity:.7;font-weight:500">' + n + '</span></button>';
-    }).join("") + '<button type="button" class="btn sm" data-al="__todos" aria-pressed="' + (!buscando && sel === "__todos") + '">Todos</button></div>';
+    }).join("") + '<button type="button" class="btn sm" data-al="__todos" aria-pressed="' + (!buscando && sel === "__todos") + '">Todos</button>' +
+    '<button type="button" class="btn sm" onclick="ventanaAlbumes()" title="Cambiar el nombre, quitar o crear álbumes">⚙️ Álbumes</button></div>';
   return chips + ver.map(function(a){
     var hs = {}; por[a].forEach(function(p){ var h = p.hoja || "¿?"; (hs[h] = hs[h] || []).push(p); });
     var tiene = por[a].filter(function(p){ return p.tengo !== false; }), nf = por[a].length - tiene.length;
@@ -526,6 +527,68 @@ function ventana(html, botones){
   if (!$("#dlg").open) $("#dlg").showModal();
 }
 function cerrar(){ $("#dlg").close(); }
+
+/* ── Álbumes: cambiar el nombre, eliminar o crear ─────────────────── */
+function cuantasEnAlbum(a){ return libro.piezas.filter(function(p){ return p.album === a && !p.caja && !p.repe; }).length; }
+function ventanaAlbumes(){
+  var l = todosAlbumes();
+  ventana('<h2 style="font-size:24px">Álbumes</h2>' +
+    '<p class="nota" style="margin:6px 0 12px">Cambia el nombre o elimina los que no quieras. Si un álbum tiene monedas, al eliminarlo eliges a qué álbum pasan.</p>' +
+    (l.length ? l.map(function(a, i){
+      var n = cuantasEnAlbum(a);
+      return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--lin,#ddd)">' +
+        '<b style="flex:1">' + esc(a) + ' <span style="font-weight:400;opacity:.7">· ' + n + ' moneda' + (n === 1 ? '' : 's') + '</span></b>' +
+        '<button type="button" class="btn sm" data-ren="' + i + '">✏️ Nombre</button>' +
+        '<button type="button" class="btn sm" data-del="' + i + '" style="color:#b3261e">🗑 Eliminar</button></div>';
+    }).join("") : '<p class="nota">Todavía no hay álbumes.</p>') +
+    '<button type="button" class="btn sm" id="alb_nuevo" style="margin-top:12px">➕ Nuevo álbum</button>',
+    [["Cerrar", "fuerte", function(){ cerrar(); pintar(); }]]);
+  document.querySelectorAll("#dlgC [data-ren]").forEach(function(b){ b.addEventListener("click", function(){ albumRenombrar(l[+b.dataset.ren]); }); });
+  document.querySelectorAll("#dlgC [data-del]").forEach(function(b){ b.addEventListener("click", function(){ albumEliminar(l[+b.dataset.del]); }); });
+  $("#alb_nuevo").addEventListener("click", function(){
+    var nom = (prompt("Nombre del álbum nuevo:", "") || "").trim(); if (!nom) return;
+    libro.ajustes.albumesExtra = libro.ajustes.albumesExtra || [];
+    if (libro.ajustes.albumesExtra.indexOf(nom) < 0) libro.ajustes.albumesExtra.push(nom);
+    guardarTodo(); ventanaAlbumes();
+  });
+}
+function albumRenombrar(a){
+  var nom = (prompt("Nuevo nombre para «" + a + "»:", a) || "").trim();
+  if (!nom || nom === a) return;
+  libro.piezas.forEach(function(p){ if (p.album === a) p.album = nom; });
+  var ex = (libro.ajustes.albumesExtra || []).filter(function(x){ return x !== a && x !== nom; }); ex.push(nom);
+  libro.ajustes.albumesExtra = ex;
+  if (libro.ajustes.albumVista === a) libro.ajustes.albumVista = nom;
+  if (libro.ajustes.ultimoAlbum === a) libro.ajustes.ultimoAlbum = nom;
+  guardarTodo(); aviso("«" + a + "» ahora se llama «" + nom + "»"); ventanaAlbumes();
+}
+function albumEliminar(a){
+  var n = cuantasEnAlbum(a), otros = todosAlbumes().filter(function(x){ return x !== a; });
+  function quitar(){
+    libro.ajustes.albumesExtra = (libro.ajustes.albumesExtra || []).filter(function(x){ return x !== a; });
+    if (libro.ajustes.albumVista === a) libro.ajustes.albumVista = "";
+    if (libro.ajustes.ultimoAlbum === a) libro.ajustes.ultimoAlbum = "";
+    guardarTodo(); ventanaAlbumes();
+  }
+  if (!n) { if (confirm("¿Eliminar el álbum «" + a + "»? Está vacío.")) { quitar(); aviso("Álbum «" + a + "» eliminado"); } return; }
+  ventana('<h2 style="font-size:22px">Eliminar «' + esc(a) + '»</h2>' +
+    '<p class="nota" style="margin:6px 0 12px">Tiene ' + n + ' moneda' + (n === 1 ? '' : 's') + '. ¿Dónde las pongo?</p>' +
+    '<label style="font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px">Pasan a<select id="alb_dest">' +
+      otros.map(function(x){ return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join("") +
+      '<option value="__caja">📦 En la caja</option></select></label>' +
+    '<p class="nota" style="margin-top:10px">Conservan su hoja y su posición; si en el otro álbum ya hay algo en ese sitio, cámbialo luego en la moneda.</p>',
+    [["Cancelar", "", ventanaAlbumes], ["🗑 Eliminar y mover", "fuerte", function(){
+      var d = $("#alb_dest").value;
+      libro.piezas.forEach(function(p){
+        if (p.album !== a || p.caja || p.repe) return;
+        if (d === "__caja") { p.caja = true; p.album = ""; p.hoja = ""; p.pos = ""; }
+        else p.album = d;
+      });
+      /* los huecos «Falta» de ese álbum se van con él */
+      libro.piezas = libro.piezas.filter(function(p){ return !(p.tengo === false && p.album === a); });
+      quitar(); aviso("Álbum «" + a + "» eliminado; sus monedas están en " + (d === "__caja" ? "la caja" : "«" + d + "»"));
+    }]]);
+}
 
 /* Formulario: en euros, el valor se elige con un toque */
 function formHTML(p){
@@ -917,7 +980,7 @@ $("#bandeja").addEventListener("click", function(e){
   if (fa) { var x = fa.dataset.falta.split("|"); nueva({preset: {ambito: "euro", pais: x[0], anio: x[1], valor: 2, conmemorativa: true, notas: x[2]}}, "moneda"); return; }
   var cf = e.target.closest("[data-cole-falta]");
   if (cf) { var z = cf.dataset.coleFalta.split("|"); nueva({preset: {ambito: "euro", pais: z[0], anio: z[1], valor: +z[2], notas: z[3]}}, "moneda"); return; }
-  var al = e.target.closest("#albumVista button");
+  var al = e.target.closest("#albumVista button[data-al]");
   if (al) { libro.ajustes.albumVista = al.dataset.al; if (q) { q = ""; $("#busca").value = ""; } pintar(); window.scrollTo({top: $("#bandeja").getBoundingClientRect().top + scrollY - 80, behavior: "smooth"}); return; }
   var r = e.target.closest("#repeVista button");
   if (r) { repeVista = r.dataset.r; libro.ajustes.repeVista = repeVista; pintar(); return; }
