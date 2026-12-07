@@ -754,6 +754,7 @@ function leyendaFiestas(){
 
 function renderAll() {
   try { nuevosDiciembre(); } catch(e){}
+  try { cierre24seis(); } catch(e){}
   var yr = document.getElementById('yr');
   if (yr) {
     var yNuevo = parseInt(yr.value);
@@ -5023,6 +5024,10 @@ function planRellenar(){
     if (falta.length && libres.length) avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + falta.join(', '));
   });
 
+  /* Los días que se cierra antes con horas fijas (el 24: 6 h cada uno) */
+  (p.cierres || []).forEach(function(c){
+    if (+c.horas > 0 && dias.some(function(d){ return isoDe(new Date(d.y, d.m, d.d)) === c.d; })) aplicarCierre(c, true);
+  });
   var resumen = planResumen(p, lista, dias, avisos);
   guardarPlan(p);
   save();
@@ -5839,6 +5844,7 @@ function pintarPeticiones(){
       '<div id="pet-rest" style="margin-top:6px;display:none;flex-wrap:wrap;gap:6px;align-items:center">' +
         '<select id="pr-t" onchange="document.getElementById(\'pr-h\').style.display=this.value===\'cierra\'?\'\':\'none\'" style="' + inp + '"><option value="cierra">Se cierra a las</option><option value="cerrado">Cerrado todo el día</option></select>' +
         '<input id="pr-h" type="time" value="19:00" style="' + inp + '">' +
+        '<label style="font-size:.8rem;color:var(--text2)">cada uno <input id="pr-hs" type="number" min="0" max="12" step="0.5" placeholder="—" style="' + inp + ';width:56px"> h</label>' +
         '<span style="font-size:.8rem;color:var(--text2)">el día</span><input id="pr-d" type="date" value="" style="' + inp + ';border-color:#e8a020">' +
         '<input id="pr-n" type="text" placeholder="Motivo (Nochebuena…)" style="' + inp + ';flex:1;min-width:140px">' +
       '</div>' +
@@ -5969,7 +5975,7 @@ function cierreEspecial(dia){
 }
 function cierreTexto(c){
   var f = deIso(c.d), q = DC_FULL[f.getDay()].toLowerCase() + ' ' + f.getDate() + '/' + (f.getMonth() + 1);
-  return (c.t === 'cerrado' ? 'cerrado todo el día el ' + q : 'el ' + q + ' se cierra a las ' + String(c.h).replace(/:00$/, '')) + (c.nota ? ' (' + c.nota + ')' : '');
+  return (c.t === 'cerrado' ? 'cerrado todo el día el ' + q : 'el ' + q + ' se cierra a las ' + String(c.h).replace(/:00$/, '') + (+c.horas > 0 ? ', ' + c.horas + ' h cada uno' : '')) + (c.nota ? ' (' + c.nota + ')' : '');
 }
 function petQuienes(){
   return [].map.call(document.querySelectorAll('#pet-nueva [data-regla="quien"] input:checked'), function(e){ return e.value; });
@@ -5989,9 +5995,31 @@ function petVerQuien(el){
 }
 /* Recorta lo ya puesto ese día: nadie sale más tarde del cierre; quien
    entraría después, ese día no viene. Si está cerrado, nadie trabaja. */
-function aplicarCierre(c){
+function aplicarCierre(c, sinPintar){
   var f = deIso(c.d), y = f.getFullYear(), m = f.getMonth(), d = f.getDate(), n = 0;
   var lim = cierreEspecial({y:y, m:m, d:d});
+  var hm = function(x){ x = x % 1440; return (x < 600 ? '0' : '') + Math.floor(x / 60) + ':' + (x % 60 < 10 ? '0' : '') + (x % 60); };
+  /* Con horas fijas ese día (el 24: 6 h cada uno), todo el personal hace
+     esas horas: quien entra temprano sale antes, y quien no llegaría al
+     cierre con sus horas entra antes para salir al cerrar. */
+  if (+c.horas > 0 && lim > 0) {
+    var H = +c.horas * 60;
+    staff().forEach(function(s){
+      var mes = sched[y] && sched[y][m] && sched[y][m][s.id]; if (!mes) return;
+      var cel = mes[d]; if (!cel) return;
+      var a;
+      if (cel.estado === 'trabajo' && cel.inicio) a = aMin(cel.inicio);
+      else if (cel.estado === 'libre' && /^cierra a las/i.test(cel.nota || '')) a = lim - H;   /* los que se quitaron por el cierre, vuelven */
+      else return;
+      if (a < 7 * 60) a += 1440;
+      if (a + H > lim) a = lim - H;
+      if (a < 7 * 60) a = 7 * 60;
+      var nuevo = {estado:'trabajo', inicio:hm(a), fin:hm(Math.min(a + H, lim)), nota: cel.estado === 'trabajo' ? (cel.nota || '') : ''};
+      if (cel.inicio !== nuevo.inicio || cel.fin !== nuevo.fin || cel.estado !== 'trabajo' || cel.inicio2) { mes[d] = nuevo; n++; }
+    });
+    if (n && !sinPintar) { save(); renderAll(); }
+    return n;
+  }
   staff().forEach(function(s){
     var cel = sched[y] && sched[y][m] && sched[y][m][s.id] && sched[y][m][s.id][d];
     if (!cel || cel.estado !== 'trabajo' || !cel.inicio) return;
@@ -5999,8 +6027,21 @@ function aplicarCierre(c){
     if (lim === -1 || lim - a < 180) {   /* le quedarían menos de 3 horas: ese día no viene */ sched[y][m][s.id][d] = {estado:'libre', nota: c.t === 'cerrado' ? 'Cerrado' : 'Cierra a las ' + String(c.h).replace(/:00$/, '')}; n++; return; }
     if (b > lim) { var mm = lim % 1440; cel.fin = (mm < 600 ? '0' : '') + Math.floor(mm / 60) + ':' + (mm % 60 < 10 ? '0' : '') + (mm % 60); n++; }
   });
-  if (n) { save(); renderAll(); }
+  if (n && !sinPintar) { save(); renderAll(); }
   return n;
+}
+/* Lo que dijo Lito: el 24 de diciembre se cierra a las 7 de la tarde y
+   cada uno hace 6 horas (una sola vez; luego se cambia en Peticiones). */
+function cierre24seis(){
+  var p = cargarPlan(); if (p._cierre24 >= 1) return;
+  var y = 2026; if (!(sched[y] && sched[y][11] && Object.keys(sched[y][11]).length)) return;   /* aún no han llegado los datos */
+  var k = y + '-12-24';
+  p.cierres = p.cierres || [];
+  var c = p.cierres.filter(function(x){ return x.d === k; })[0];
+  if (!c) { c = {d:k, t:'cierra', h:'19:00', nota:'Nochebuena'}; p.cierres.push(c); }
+  c.horas = 6;
+  p._cierre24 = 1; guardarPlan(p);
+  if (aplicarCierre(c, true)) save();
 }
 function petCierreAnadir(){
   var t = document.getElementById('pr-t').value, h = document.getElementById('pr-h').value, d = document.getElementById('pr-d').value, nota = document.getElementById('pr-n').value.trim();
@@ -6009,6 +6050,7 @@ function petCierreAnadir(){
   if (!confirm('Todo el restaurante: ' + cierreTexto({d: d, t: t, h: h}) + '. ¿Lo pongo?')) return;
   var p = cargarPlan(); p.cierres = (p.cierres || []).filter(function(x){ return x.d !== d; });
   var c = {d: d, t: t, h: t === 'cierra' ? h : '', nota: nota};
+  var hs = parseFloat((document.getElementById('pr-hs') || {}).value); if (t === 'cierra' && hs > 0) c.horas = hs;
   p.cierres.push(c); guardarPlan(p);
   var n = aplicarCierre(c);
   toast('Puesto: ' + cierreTexto(c) + (n ? ' · ajustados ' + n + ' turnos de ese día' : ''));
@@ -6036,6 +6078,7 @@ function petEntenderCierre(txt){
   document.getElementById('pr-h').style.display = cerrado ? 'none' : '';
   if (mh) document.getElementById('pr-h').value = (+mh[1] < 10 ? '0' : '') + (+mh[1]) + ':' + (mh[2] || '00');
   document.getElementById('pr-d').value = isoDe(f);
+  var mhs = t.match(/(\d+(?:[.,]\d)?)\s*horas/); if (mhs && document.getElementById('pr-hs')) document.getElementById('pr-hs').value = mhs[1].replace(',', '.');
   var aviso = document.getElementById('pet-aviso');
   if (aviso) aviso.innerHTML = 'Mira que esté bien y dale a <b>Añadir</b>: <b>🏠 Todo el restaurante: ' + esc(cierreTexto({d: isoDe(f), t: cerrado ? 'cerrado' : 'cierra', h: mh ? document.getElementById('pr-h').value : ''})) + '</b>' + (mh || cerrado ? '' : ' <span style="color:#e8a020">(pon la hora)</span>');
   return true;
