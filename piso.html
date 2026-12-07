@@ -73,7 +73,7 @@ input[readonly]:focus{border-color:var(--border);box-shadow:none}
 @media(max-width:640px){header .logo{font-size:16px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="comun.css?v=202612071151">
+<link rel="stylesheet" href="comun.css?v=202612071155">
 
 <style>
 /* ── Acabado: que se lea bien en el ordenador y en el móvil ───────── */
@@ -330,6 +330,7 @@ details.plegable>summary{list-style:none}details.plegable>summary::-webkit-detai
         <div style="font-size:13px;color:var(--muted);margin:0 0 10px">Al inquilino le llega así: alquiler, consumo y la cuenta de consumos con el saldo.</div>
         <canvas id="factura-canvas" style="width:100%;border-radius:8px;border:1px solid var(--border);display:block"></canvas>
         <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+          <button class="btn btn-secondary btn-full" style="font-size:14px" onclick="descargarFactura()">⬇️ Descargar esta factura (la del inquilino)</button>
           <button class="btn btn-secondary btn-full" style="font-size:14px" onclick="guardarMiFacturaCompleta()">⬇️ Guardar mi factura completa (solo para mí)</button>
           <button class="btn btn-secondary btn-full" id="btn-compartir" onclick="compartirFactura()" style="display:none;font-size:14px">📤 Compartir directamente</button>
         </div>
@@ -609,7 +610,7 @@ details.plegable>summary{list-style:none}details.plegable>summary::-webkit-detai
 </div>
 
 
-<script src="sync.js?v=202612071151"></script>
+<script src="sync.js?v=202612071155"></script>
 <script>
 /* Red de seguridad. Si los archivos de la app no están al lado de esta
    página — pasa al abrirla fuera de la web: vista previa, doble clic en
@@ -626,7 +627,7 @@ window.reintentarJS = function(viejo, nombre, sub){
   }
   var s = document.createElement('script');
   s.setAttribute('data-rein', '1');
-  s.src = WEB_APPS + nombre + '?v=202612071151' + Date.now();
+  s.src = WEB_APPS + nombre + '?v=202612071155' + Date.now();
   s.onload = viejo.onload;
   s.onerror = function(){ reintentarJS(s, nombre, sub); };
   document.body.appendChild(s);
@@ -674,7 +675,7 @@ if (!window.Sync) (function(){
 
   Sync.iniciar('piso').then(function(){
     var s = document.createElement('script');
-    s.src = 'piso.js?v=202612071151' + Date.now();
+    s.src = 'piso.js?v=202612071155' + Date.now();
     s.onload = function(){
       Sync.mostrarEstadoEn(document.getElementById('sync-estado'));
       capa.remove();
