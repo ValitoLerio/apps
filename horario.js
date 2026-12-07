@@ -4478,6 +4478,43 @@ function planRellenar(){
     var tSem = tiposDe(sem, lunesDe(fecha));
     var hSem = horasDe(sem, lunesDe(fecha));
     var fijos = [], libres = [];
+    /* Los que van siempre de noche (Jazmín y el otro nuevo): el día que
+       libran los cubre un camarero, que ese día hace noche y cierra.
+       Cada semana le toca a uno distinto (rotan los camareros). */
+    var cubreHoy = {};
+    (function(){
+      function fuera(st, g){
+        if (antesDeAlta(st, dia)) return false;
+        var c = gcAt(st.id, dia);
+        if (c && c.estado) return c.estado !== 'trabajo';
+        var pts = petActivas(g, fecha);
+        if (pts.some(function(x){ return x.t === 'libre'; })) return true;
+        if (pts.some(function(x){ return x.t === 'trabaja'; })) return false;
+        return (g.fest != null && g.fest !== '' && +g.fest === fecha.getDay()) || fest2Dia(g, sem) === fecha.getDay();
+      }
+      var noche = lista.filter(function(st){
+        var g = p.gente[st.id];
+        if (!g || g.grupo !== 'fijo') return false;
+        var hIni = (st.fijo && st.fijo.ini) ? parseInt(st.fijo.ini, 10) : fijoHora(g, p);
+        return hIni >= 12 && fuera(st, g);
+      });
+      if (!noche.length) return;
+      var cams = lista.filter(function(st){ var g = p.gente[st.id]; return g && g.grupo === 'cam' && !g.abre; });
+      if (!cams.length) return;
+      var n = cams.length, k0 = ((sem % n) + n) % n;
+      noche.forEach(function(nt){
+        for (var j = 0; j < n; j++) {
+          var cs = cams[(k0 + j) % n], g = p.gente[cs.id];
+          if (cubreHoy[cs.id] || antesDeAlta(cs, dia) || fuera(cs, g)) continue;
+          var c = gcAt(cs.id, dia); if (c && c.estado) continue;      /* ya tiene algo puesto */
+          if (petActivas(g, fecha).some(function(x){ return x.t === 'noCierra' || x.t === 'noNoc'; })) continue;
+          cubreHoy[cs.id] = nt.name;
+          coberturas.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + cs.name + ' cubre la noche de ' + nt.name);
+          return;
+        }
+        avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': no hay camarero libre para cubrir la noche de ' + nt.name);
+      });
+    })();
     lista.forEach(function(s){
       var g = p.gente[s.id]; if (!g || g.grupo === 'no') return;
       if (antesDeAlta(s, dia)) return;                          /* aun no ha entrado */
@@ -4518,6 +4555,7 @@ function planRellenar(){
       var sig = gcAt(s.id, diaDespues(dia));
       var sigIni = (sig && sig.estado === 'trabajo' && sig.inicio) ? aMin(sig.inicio) + 1440 : null;
       var tipo = tSem[s.id] || planTipo(g, sem);
+      if (cubreHoy[s.id]) tipo = 'noc';                         /* cubre la noche del que libra */
       /* Las horas de su grupo; si con ellas no puede entrar, se prueban todas */
       function armar(horas){
       var cand = horas.map(function(h){ return turnoDe(s, g, h, dia.est); });
@@ -4564,6 +4602,11 @@ function planRellenar(){
       var arm = armar(planPrefsGrupo(g, tipo, E, E_E, E_O, p));
       if (!arm.prefs.length && SPLIT) { var arm2 = armar(planPrefs(g, tipo, E, p)); if (arm2.prefs.length) arm = arm2; }
       var prefs = arm.prefs, porTope = arm.porTope, porPet = arm.porPet;
+      if (cubreHoy[s.id]) {
+        var cierran = prefs.filter(function(t){ return t.b >= CIERRE - 1; });
+        if (!cierran.length) { var aC = armar(planPrefs(g, 'noc', E, p)); cierran = aC.prefs.filter(function(t){ return t.b >= CIERRE - 1; }); }
+        if (cierran.length) prefs = cierran;
+      }
       libres.push({s:s, g:g, tipo:tipo, hSem:hSem[s.id], prefs:prefs, porTope:porTope, porPet:porPet});
     });
 
@@ -4856,7 +4899,7 @@ function planRellenar(){
     if (!mejor) return;
     libres.forEach(function(l, i){
       var t = l.prefs[mejor.elec[i]];
-      poner(l.s.id, dia, {estado:'trabajo', inicio:t.ini, fin:t.fin, nota:''});
+      poner(l.s.id, dia, {estado:'trabajo', inicio:t.ini, fin:t.fin, nota: cubreHoy[l.s.id] ? 'Cubre a ' + cubreHoy[l.s.id] : ''});
       if (t.exc) {
         excUsada[l.s.id + '|' + isoDe(lunesDe(fecha))] = 1;
         avisos.push(DC_FULL[fecha.getDay()] + ' ' + etiquetaDia(dia, curM) + ': ' + l.s.name + ' descansa solo ' + (Math.round(t.exc * 10) / 10) + ' h (cambio de turno)');
