@@ -4214,7 +4214,7 @@ function planRellenar(){
   var DESC = (+p.descanso || 0) * 60;
   var DESC_E = (+p.descEnc > 0 && +p.descEnc < +p.descanso) ? +p.descEnc * 60 : 0, excUsada = {};
   planDeshacer = JSON.stringify(sched);
-  var avisos = [], puestos = 0, coberturas = [];
+  var avisos = [], puestos = 0, coberturas = [], cubreSem = {};
   /* Reglas de equipo */
   var cierresCnt = {}, NOC = p.noCoinciden || [], JUN = p.juntos || [];
   var MAXSEG = +p.maxSeguidos || 0;
@@ -4478,6 +4478,45 @@ function planRellenar(){
     var tSem = tiposDe(sem, lunesDe(fecha));
     var hSem = horasDe(sem, lunesDe(fecha));
     var fijos = [], libres = [];
+    /* Quién cubre la noche cada semana: el siguiente al que la cubrió la
+       semana anterior (lo puesto de verdad, si esa semana ya está hecha). */
+    function camsCubreNoche(){
+      return lista.filter(function(st){
+        var g = p.gente[st.id];
+        if (!g || g.grupo !== 'cam' || g.abre) return false;
+        /* Quien pidió no cerrar o no hacer noche siempre, no entra en la rueda */
+        return !(g.pet || []).some(function(x){ return (x.t === 'noCierra' || x.t === 'noNoc') && (x.cu === 'siempre' || !x.cu) && (x.dow == null || x.dow === ''); });
+      });
+    }
+    function cubreReal(lunes, cams){
+      var ids = cams.map(function(c){ return c.id; }), cuenta = {}, mejor = null, max = 0;
+      var noche = lista.filter(function(st){
+        var g = p.gente[st.id]; if (!g || g.grupo !== 'fijo') return false;
+        return ((st.fijo && st.fijo.ini) ? parseInt(st.fijo.ini, 10) : fijoHora(g, p)) >= 12;
+      });
+      for (var i = 0; i < 7; i++) {
+        var f = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + i), dF = {y:f.getFullYear(), m:f.getMonth(), d:f.getDate()};
+        /* Solo cuentan los días en que libra alguno de los de noche */
+        if (!noche.some(function(st){ var c = gcAt(st.id, dF); return c && c.estado && c.estado !== 'trabajo'; })) continue;
+        ids.forEach(function(id){
+          var c = gcAt(id, dF); if (!c || c.estado !== 'trabajo' || !c.inicio) return;
+          var a = aMin(c.inicio), b = aMin(c.fin); if (b <= a) b += 1440;
+          if (/^cubre a/i.test(c.nota || '')) cuenta[id] = (cuenta[id] || 0) + 10;
+          else if (b >= 25*60 - 1) cuenta[id] = (cuenta[id] || 0) + 1;   /* cerró */
+        });
+      }
+      Object.keys(cuenta).forEach(function(id){ if (cuenta[id] > max) { max = cuenta[id]; mejor = id; } });
+      return mejor;
+    }
+    function cubreDeSemana(sm, lunes, cams){
+      cubreSem = cubreSem || {};
+      if (cubreSem[sm]) return cubreSem[sm];
+      var antL = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() - 7);
+      var ant = cubreSem[sm - 1] || null;
+      if (!ant) { var id = cubreReal(antL, cams); ant = id ? cams.filter(function(c){ return c.id === id; })[0] : null; }
+      var i = ant ? cams.indexOf(ant) : -1;
+      return (cubreSem[sm] = i >= 0 ? cams[(i + 1) % cams.length] : cams[((sm % cams.length) + cams.length) % cams.length]);
+    }
     /* Los que van siempre de noche (Jazmín y el otro nuevo): el día que
        libran los cubre un camarero, que ese día hace noche y cierra.
        Cada semana le toca a uno distinto (rotan los camareros). */
@@ -4499,9 +4538,9 @@ function planRellenar(){
         return hIni >= 12 && fuera(st, g);
       });
       if (!noche.length) return;
-      var cams = lista.filter(function(st){ var g = p.gente[st.id]; return g && g.grupo === 'cam' && !g.abre; });
+      var cams = camsCubreNoche();
       if (!cams.length) return;
-      var n = cams.length, k0 = ((sem % n) + n) % n;
+      var n = cams.length, k0 = cams.indexOf(cubreDeSemana(sem, lunesDe(fecha), cams)); if (k0 < 0) k0 = 0;
       noche.forEach(function(nt){
         for (var j = 0; j < n; j++) {
           var cs = cams[(k0 + j) % n], g = p.gente[cs.id];
