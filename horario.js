@@ -4793,11 +4793,17 @@ function planRellenar(){
            Menos que dejar sin cubrir la apertura, las comidas o el
            cierre, pero lo bastante para que no hagan siempre lo mismo. */
         var tSemI = libres[i].tipo, grI = libres[i].g.grupo;
+        /* Antes salirse costaba poco (150-900) y, en cuanto faltaba
+           alguien por la mañana, todos repetían la semana anterior. Ahora
+           el turno de la semana manda: solo se rompe si no hay otra. */
         if (libres[i].hSem != null && !libres[i].g.abre && (grI === 'cam' || grI === 'coc')) {
-          if (tt.h !== libres[i].hSem) coste += 150;
+          var hCat = catDe(libres[i].hSem * 60), tCat = catDe(tt.a);
+          if (tt.b >= CIERRE - 1 && libres[i].hSem >= 15) tCat = 'noc';
+          if (tCat !== hCat) coste += (grI === 'coc' && hCat === 'man' && tCat === 'med') ? 200 : 1400;
+          else if (tt.h !== libres[i].hSem) coste += 60;
         } else if (tSemI && !libres[i].g.abre && (grI === 'cam' || grI === 'enc' || grI === 'enccoc' || grI === 'coc')) {
           var catI = (encs[i] && tt.b >= CIERRE - 1) ? 'noc' : catDe(tt.a);
-          if (catI !== tSemI) coste += (grI === 'coc' && tSemI === 'man' && catI === 'med') ? 40 : ((grI === 'enc' || grI === 'enccoc') ? (tSemI === 'man' && catI === 'noc' ? 900 : 250) : 420);
+          if (catI !== tSemI) coste += (grI === 'coc' && tSemI === 'man' && catI === 'med') ? 200 : ((grI === 'enc' || grI === 'enccoc') ? ((tSemI === 'man' && catI === 'noc') || (tSemI === 'noc' && catI === 'man') ? 3000 : 1400) : 1400);
         }
         /* Y dentro de la semana, a la misma hora que el día anterior:
            el turno cambia de una semana a otra, no de un día a otro. */
