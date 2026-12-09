@@ -4320,6 +4320,20 @@ function planRellenar(){
       if (i >= 0) falta.splice(i, 1); else quedan.push(id);
     });
     quedan.forEach(function(id){ r[id] = falta.length ? falta.shift() : r[id]; });
+    /* El encargado que no cierra (Martín) nunca lleva la semana de
+       noche: se la cambia a otro encargado que sí cierra (Luis antes que
+       Valeriano, que tiene su vaivén con la cocina). Solo cierra el día
+       que cubre la fiesta de Luis o de Valeriano. */
+    function noCierraSiempre(id){
+      var g = p.gente[id];
+      return !!(g && (g.pet || []).some(function(x){ return x.t === 'noCierra' && (x.cu === 'siempre' || !x.cu) && (x.dow == null || x.dow === ''); }));
+    }
+    encs.forEach(function(id){
+      if (r[id] !== 'noc' || !noCierraSiempre(id)) return;
+      var otros2 = encs.filter(function(j){ return j !== id && !noCierraSiempre(j) && r[j] !== 'noc'; });
+      var o = otros2.filter(function(j){ return p.gente[j].grupo !== 'enccoc'; })[0] || otros2[0];
+      if (o) { r[id] = r[o]; r[o] = 'noc'; }
+    });
     /* Cocina: si el que es encargado y cocina cierra esa semana, el
        cocinero va de día; si no, de noche. Así siempre hay cocina a
        mediodía y por la noche. */
@@ -4881,7 +4895,7 @@ function planRellenar(){
          gente la quita de la noche o del mediodía, no de la mañana. */
       /* Mañana y noche igual de importantes: ninguna se queda con dos
          si en la otra sobra gente */
-      if (deMan < MIN_MAN) coste += (MIN_MAN - deMan) * 1300;
+      if (deMan < MIN_MAN) coste += (MIN_MAN - deMan) * 2000;   /* la mañana va por delante de la rotación de camareros */
       if (deNoc < MIN_NOC) coste += (MIN_NOC - deNoc) * 800;
       /* En las comidas no se puede estar corto: va por delante de dejar
          un hueco a cualquier hora, y solo cede ante abrir y cerrar. */
@@ -5588,7 +5602,8 @@ function petActivas(g, fecha){
 function petDeja(x, t, E, CIERRE){
   var cat = t.a < 11*60 ? 'man' : t.a < 15*60 ? 'med' : 'noc';
   if (x.t === 'noAbre')   return t.a > E[0] * 60;
-  if (x.t === 'noCierra') return t.b < CIERRE - 1;
+  /* Ni cerrar ni quedarse de noche pasada la medianoche */
+  if (x.t === 'noCierra') return t.b < CIERRE - 1 && t.b <= 24*60;
   if (x.t === 'noMan')    return cat !== 'man';
   if (x.t === 'noMed')    return cat !== 'med';
   if (x.t === 'noNoc')    return cat !== 'noc';
