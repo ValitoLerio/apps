@@ -4757,6 +4757,7 @@ function planRellenar(){
     });
     /* Y la noche tampoco: a las 22 h, al menos 3 (el encargado y dos más) */
     var MIN_NOC = p.minNoc == null ? 3 : (+p.minNoc || 0);
+    var MAX_NOC = Math.max(MIN_NOC, +p.maxNoc > 0 ? +p.maxNoc : 4);
     /* Las comidas, de 13 a 15. Esto no es cuantos entran, es cuantos hay
        a la vez: uno que entra a las 8 y otro que entra a las 12 estan los
        dos dentro a las 13. Se mira a las 13 y a las 14 y manda la peor. */
@@ -4897,6 +4898,9 @@ function planRellenar(){
          si en la otra sobra gente */
       if (deMan < MIN_MAN) coste += (MIN_MAN - deMan) * 2000;   /* la mañana va por delante de la rotación de camareros */
       if (deNoc < MIN_NOC) coste += (MIN_NOC - deNoc) * 800;
+      /* Y de noche no se amontona: con el encargado, el cocinero y los dos
+         de noche ya está. El que sobra, de día. */
+      if (deNoc > MAX_NOC) coste += (deNoc - MAX_NOC) * 1600;
       /* En las comidas no se puede estar corto: va por delante de dejar
          un hueco a cualquier hora, y solo cede ante abrir y cerrar. */
       var comN = Math.min(com13, com14);
