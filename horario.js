@@ -4378,8 +4378,15 @@ function planRellenar(){
       if (quedan.length > 1) quedan.splice(quedan.indexOf(h), 1);
     });
     var cams = lista.filter(function(s){ var g = p.gente[s.id]; return g && g.grupo === 'cam' && !g.abre && dispo(s.id); });
+    /* Si hay gente que va siempre de noche (Jazmín y Kevin), la noche ya
+       está hecha con ellos, el encargado y el cocinero: los camareros
+       rotan por las horas de día. De noche solo van a cubrir la fiesta
+       de uno de los de noche. */
+    var hayNoche = lista.some(function(s){ var g = p.gente[s.id]; return g && g.grupo === 'fijo' && !antesDeAlta(s, {y:lunes.getFullYear(), m:lunes.getMonth(), d:lunes.getDate() + 6}) && ((s.fijo && s.fijo.ini) ? parseInt(s.fijo.ini, 10) : fijoHora(g, p)) >= 12; });
+    var deDia = hayNoche ? quedan.filter(function(h){ return h < 15; }) : quedan;
+    if (!deDia.length) deDia = quedan;
     cams.forEach(function(s, k){
-      r[s.id] = quedan[(((k + sem) % quedan.length) + quedan.length) % quedan.length];
+      r[s.id] = deDia[(((k + sem) % deDia.length) + deDia.length) % deDia.length];
     });
     return (horaSem[sem] = r);
   }
@@ -4889,7 +4896,7 @@ function planRellenar(){
          la otra mitad del día se queda sin cocina. */
       for (var ci = 0; ci < cocIds.length; ci++) for (var cj = ci + 1; cj < cocIds.length; cj++) {
         var ca = hors[cocIds[ci]] || horFijo[cocIds[ci]], cb = hors[cocIds[cj]] || horFijo[cocIds[cj]];
-        if (ca && cb) { var sola = Math.min(ca[1], cb[1]) - Math.max(ca[0], cb[0]); if (sola > 120) coste += 1500 + sola; }
+        if (ca && cb) { var sola = Math.min(ca[1], cb[1]) - Math.max(ca[0], cb[0]); if (sola > 120) coste += 6000 + sola; }   /* nunca juntos */
       }
       /* La mañana, lo primero después del cierre: sale más caro dejarla
          corta que dejar un hueco a cualquier otra hora, así que si falta
@@ -4905,7 +4912,7 @@ function planRellenar(){
          un hueco a cualquier hora, y solo cede ante abrir y cerrar. */
       var comN = Math.min(com13, com14);
       if (COMIDAS && comN < COMIDAS) coste += (COMIDAS - comN) * 370;
-      if (!encCierra && !encFijoCierra) coste += 2000;   /* siempre cierra un encargado */
+      if (!encCierra && !encFijoCierra) coste += 8000;   /* siempre cierra un encargado */
       if (!otroCierra) coste += 280;                    /* y con él, un camarero o cocinero */
       if (alCierre > 1) coste += (alCierre - 1) * 200;  /* uno solo de más para cerrar */
       /* A la primera hora entra siempre el que abre (Tamara) */
@@ -4915,14 +4922,14 @@ function planRellenar(){
       if (abren < MIN_ABREN) coste += (MIN_ABREN - abren) * 320;
       /* Y con él un encargado. Si sólo queda uno libre, ese tiene que
          cerrar: entonces no abre él, abre otro, y eso no cuesta nada. */
-      if (!encAbre && !encFijoAbre) coste += encsLibres >= 2 ? 260 : 0;
+      if (!encAbre && !encFijoAbre) coste += encsLibres >= 2 ? 4000 : 0;   /* Tamara nunca abre sin encargado */
       if (encUnicoAbre) coste += 1500;                   /* el único encargado del día cierra, no abre */
       /* Cocina: el cocinero, o si no, uno de los que pueden cubrirla. Un
          encargado que cubre la cocina no cuenta como el que cierra. */
       if (cubNenc && encCierran >= 2) cubN = true;
       /* Sin cocinero en un turno lo cubre Martín o Melo; que no quede sin nadie */
-      if (!cocDia) coste += cubD ? 6 : 1200;
-      if (!cocNoche) coste += cubN ? 6 : 1200;
+      if (!cocDia) coste += cubD ? 6 : 6000;      /* la cocina nunca se queda sin nadie */
+      if (!cocNoche) coste += cubN ? 6 : (CIERRE < 23*60 ? 0 : 6000);
       return {coste:coste, cov:cov, covE:covE, covO:covO};
     }
     function probar(i){
