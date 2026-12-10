@@ -5614,7 +5614,7 @@ function petDeja(x, t, E, CIERRE){
   var cat = t.a < 11*60 ? 'man' : t.a < 15*60 ? 'med' : 'noc';
   if (x.t === 'noAbre')   return t.a > E[0] * 60;
   /* Ni cerrar ni quedarse de noche pasada la medianoche */
-  if (x.t === 'noCierra') return t.b < CIERRE - 1 && t.b <= 24*60;
+  if (x.t === 'noCierra') return t.b < CIERRE - 1 && t.b <= 22*60;   /* ni cerrar ni quedarse tarde: como mucho hasta las 22 */
   if (x.t === 'noMan')    return cat !== 'man';
   if (x.t === 'noMed')    return cat !== 'med';
   if (x.t === 'noNoc')    return cat !== 'noc';
