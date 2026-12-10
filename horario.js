@@ -7589,7 +7589,8 @@ function pintarZona(){
   var z = document.getElementById('fot-zona'); if (!z || !fotImagen) return;
   document.getElementById('fot-ver').innerHTML = '';
   z.innerHTML = fotMarco(fotImagen.url) +
-    '<div class="fila"><button class="si" onclick="fotGuardar()">&#128190; Guardar la foto en esta semana</button>' +
+    '<div class="fila"><button class="si" onclick="fotPasarArriba()">&#10004; Pasar al cuadrante</button>' +
+    '<button onclick="fotGuardar()">&#128190; Solo guardar la foto</button>' +
     '<button onclick="fotLeer()">&#128269; Volver a leer los turnos</button></div>' +
     '<div id="fot-leyendo"></div><div id="fot-tabla"></div>';
   if (fotLectura) pintarTabla();
@@ -7662,24 +7663,152 @@ function fotDiasSemana(){
   return r;
 }
 
+/* La foto, preparada para leer: en grises y grande (las casillas de un
+   horario hecho con el móvil salen pequeñas y con colores de fondo). */
+function fotPreparar(src, minAncho){
+  var f = Math.min(4, Math.max(1, minAncho / src.width));
+  var c = document.createElement('canvas'); c.width = Math.round(src.width * f); c.height = Math.round(src.height * f);
+  var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+  var im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (var i = 0; i < d.length; i += 4) { var y = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2]; d[i] = d[i+1] = d[i+2] = y; }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+/* Un trozo de la foto (una casilla), en una de varias versiones: tal
+   cual, al revés (letra blanca sobre color oscuro: F, V) o en blanco y negro. */
+function fotTrozo(src, x0, y0, w, h, modo){
+  var c = document.createElement('canvas'), k = 2; c.width = Math.max(8, Math.round(w * k)); c.height = Math.max(8, Math.round(h * k));
+  var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(src, x0, y0, w, h, 0, 0, c.width, c.height);
+  if (modo) {
+    var im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var v = d[i];
+      if (modo === 'inv') v = 255 - v;
+      else if (modo === 'bn') v = v > 170 ? 255 : 0;
+      else if (modo === 'invbn') v = (255 - v) > 140 ? 255 : 0;
+      d[i] = d[i+1] = d[i+2] = v;
+    }
+    g.putImageData(im, 0, 0);
+  }
+  return c;
+}
+/* Lo leído en una casilla, solo si tiene sentido: F, V o un turno de 4 a
+   12 horas. «183» es 18-3 y «717» es 7-17 (se come el guion a menudo). */
+function fotColorCasilla(cx, cy, w, h){
+  var c = fotImagen && fotImagen.canvas; if (!c) return '';
+  var x0 = Math.max(0, Math.round(cx - w * 0.3)), y0 = Math.max(0, Math.round(cy - h * 0.35));
+  var ww = Math.min(c.width - x0, Math.round(w * 0.6)), hh = Math.min(c.height - y0, Math.round(h * 0.7));
+  if (ww < 2 || hh < 2) return '';
+  var d = c.getContext('2d').getImageData(x0, y0, ww, hh).data, n = 0, r = 0, g = 0, b = 0;
+  for (var i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] < 400) { n++; r += d[i]; g += d[i+1]; b += d[i+2]; }
+  if (n < ww * hh * 0.08) return '';
+  r /= n; g /= n; b /= n;
+  if (r < 45 && b > 85 && b - r > 50) return 'V';
+  if (r >= 40 && r < 120 && g > 80 && Math.abs(g - b) < 25 && b - r > 25) return 'F';
+  return '';
+}
+function fotCasilla(t){
+  t = String(t || '').toUpperCase().replace(/[^0-9FV\-]/g, '').replace(/^-+|-+$/g, '');
+  if (!t) return '';
+  if (/^F+$/.test(t)) return 'F';
+  if (/^V+$/.test(t)) return 'V';
+  if (/[FV]/.test(t)) return '';
+  function vale(a, b){ a = +a; b = +b; if (a > 23 || a < 5 || b > 24) return false;   /* nadie entra entre la 1 y las 5 */ var du = ((b - a) % 24 + 24) % 24; return du >= 4 && du <= 12; }
+  var m = t.match(/^(\d{1,2})-+(\d{1,2})$/);
+  if (m) return vale(m[1], m[2]) ? (+m[1]) + '-' + (+m[2]) : '';
+  var dg = t.replace(/\D/g, '');
+  if (dg.length >= 3 && dg.length <= 4) {
+    for (var i = 1; i <= 2; i++) { var a = dg.slice(0, i), b = dg.slice(i); if (b && b.length <= 2 && vale(a, b)) return (+a) + '-' + (+b); }
+    return '';
+  }
+  if (dg.length <= 2 && +dg >= 7 && +dg <= 23 && dg === t) return String(+dg);   /* solo la entrada */
+  return '';
+}
 function fotLeer(){
   if (!fotImagen) return;
   var box = document.getElementById('fot-leyendo');
-  box.innerHTML = '<div class="nota">Leyendo la foto... (la primera vez tarda un poco)</div><progress id="fot-prog" max="1" value="0"></progress>';
+  box.innerHTML = '<div class="nota" id="fot-paso">Leyendo la foto... (la primera vez tarda un poco)</div><progress id="fot-prog" max="1" value="0"></progress>';
+  var paso = function(t, v){ var a = document.getElementById('fot-paso'), p = document.getElementById('fot-prog'); if (a && t) a.textContent = t; if (p && v != null) p.value = v; };
+  var worker = null, grande = fotPreparar(fotImagen.canvas, 2000);
   fotCargarOCR().then(function(){
-    return Tesseract.recognize(fotImagen.canvas, 'spa', {logger: function(m){ var p = document.getElementById('fot-prog'); if (p && m.status === 'recognizing text') p.value = m.progress; }});
+    return Tesseract.createWorker('spa', 1, {logger: function(m){ if (m.status === 'recognizing text') paso(null, m.progress * 0.3); }});
+  }).then(function(w){
+    worker = w;
+    return worker.setParameters({tessedit_pageseg_mode: '11'});
+  }).then(function(){
+    paso('Buscando los nombres y los días...');
+    return worker.recognize(grande);
   }).then(function(res){
+    var base = fotInterpretar(res.data, grande);
+    if (!base.rejilla) return base;
+    /* Casilla a casilla: mucho más fiable que leer la foto entera */
+    var R = base.rejilla, tareas = [];
+    base.celdas = {};   /* lo de casilla a casilla manda */
+    R.filas.forEach(function(f){ R.cols.forEach(function(x, i){ if (x != null) tareas.push({id: f.id, i: i, x: x, y: f.y}); }); });
+    return worker.setParameters({tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789-FV'}).then(function(){
+      var n = 0;
+      return tareas.reduce(function(pr, t){
+        return pr.then(function(){
+          /* Se lee la casilla de cuatro maneras y gana lo que más se repite
+             (un turno completo antes que solo la hora de entrada) */
+          var modos = ['', 'inv', 'bn', 'invbn'], votos = {}, hecho = '';
+          var w = R.ancho * 0.96, h = R.alto * 0.86;
+          return modos.reduce(function(p2, modo){
+            return p2.then(function(){
+              return worker.recognize(fotTrozo(grande, t.x - w / 2, t.y - h / 2, w, h, modo)).then(function(r){
+                var v = fotCasilla(r.data.text); if (!v) return;
+                var pt = 1;
+                if (/^[FV]$/.test(v)) pt = 10;
+                else if (/-/.test(v)) {
+                  pt = 10;
+                  /* las horas que le tocan a esa persona: más creíble */
+                  var ab = v.split('-'), du = ((+ab[1] - +ab[0]) % 24 + 24) % 24, th = 0;
+                  try { th = tgtH(t.id, fotDiasSemana()[t.i]); } catch(e){}
+                  if (th && Math.abs(du - th) < 0.01) pt += 6;
+                }
+                votos[v] = (votos[v] || 0) + pt;
+              });
+            });
+          }, Promise.resolve()).then(function(){
+            /* Nada: puede ser una sola letra (F, V) en un cuadradito */
+            if (Object.keys(votos).length) return;
+            return worker.setParameters({tessedit_pageseg_mode: '10'}).then(function(){
+              return ['inv', ''].reduce(function(p3, modo){
+                return p3.then(function(){
+                  if (Object.keys(votos).length) return;
+                  return worker.recognize(fotTrozo(grande, t.x - w / 2, t.y - h / 2, w, h, modo)).then(function(r){
+                    var v = fotCasilla(r.data.text); if (v === 'F' || v === 'V') votos[v] = 1;
+                  });
+                });
+              }, Promise.resolve());
+            }).then(function(){ return worker.setParameters({tessedit_pageseg_mode: '7'}); });
+          }).then(function(){
+            /* Y si aún nada: en los horarios hechos con esta app la fiesta
+               es un cuadradito azul verdoso y las vacaciones azul marino */
+            if (!Object.keys(votos).length) { var cv = fotColorCasilla(t.x / R.esc, t.y / R.esc, w / R.esc, h / R.esc); if (cv) votos[cv] = 1; }
+            var mx = 0; Object.keys(votos).forEach(function(v){ if (votos[v] > mx) { mx = votos[v]; hecho = v; } });
+            n++; paso('Leyendo las casillas... ' + n + ' de ' + tareas.length, 0.3 + 0.7 * n / tareas.length);
+            if (hecho) base.celdas[t.id + '|' + t.i] = hecho;
+          });
+        });
+      }, Promise.resolve());
+    }).then(function(){ return base; });
+  }).then(function(lect){
+    if (worker) worker.terminate();
     box.innerHTML = '';
-    fotLectura = fotInterpretar(res.data);
+    fotLectura = lect;
     pintarTabla();
+    var tb = document.getElementById('fot-tabla'); if (tb && tb.scrollIntoView) tb.scrollIntoView({behavior: 'smooth', block: 'start'});
   }).catch(function(err){
-    box.innerHTML = '<div class="nota" style="color:#e88">No he podido leer la foto: ' + esc(err && err.message || err) + '. Puedes guardar la foto igualmente y poner los turnos a mano en la tabla.</div>';
+    if (worker) try { worker.terminate(); } catch(e){}
+    box.innerHTML = '<div class="nota" style="color:#e88">No he podido leer la foto: ' + esc(err && err.message || err) + '. Pon los turnos a mano en la tabla y dale a pasar.</div>';
     fotLectura = {celdas: {}, aviso: ''}; pintarTabla();
   });
 }
 
 /* De las palabras con su sitio en la foto, a casillas persona × dia */
-function fotInterpretar(data){
+function fotInterpretar(data, lienzo){
   var pal = (data.words || []).map(function(w){ var b = w.bbox; return {t: w.text, n: fotNorm(w.text), x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, h: b.y1 - b.y0, x0: b.x0, x1: b.x1}; })
     .filter(function(w){ return w.n; });
   var aviso = [];
@@ -7703,6 +7832,7 @@ function fotInterpretar(data){
     var nn = fotNorm(s.name), mejor = null, md = 99;
     pal.forEach(function(w){
       if (w.n.length < 2 || /^\d/.test(w.n)) return;
+      if (/^(LUN|LUNES|MAR|MARTES|MIE|MIERCOLES|JUE|JUEVES|VIE|VIERNES|SAB|SABADO|DOM|DOMINGO)$/.test(w.n)) return;   /* «MAR» es martes, no Martín */
       var d = fotDist(w.n, nn.slice(0, Math.max(w.n.length, 3)));
       var dd = Math.min(d, fotDist(w.n, nn));
       if (nn.indexOf(w.n) === 0 && w.n.length >= 3) dd = 0;
@@ -7712,10 +7842,21 @@ function fotInterpretar(data){
   });
   var conFila = Object.keys(filas);
   if (!conFila.length) { aviso.push('No he encontrado los nombres en la foto: pon los turnos a mano en la tabla.'); return {celdas: {}, aviso: aviso.join(' ')}; }
+  /* Los números de los días (14, 15, 16...) dicen dónde está cada
+     columna, aunque la foto tenga días de más a los lados. Mandan sobre
+     los nombres de los días. */
+  var yNombre = Math.min.apply(null, conFila.map(function(id){ return filas[id].y; }));
+  var diasSem = fotDiasSemana();
+  var porNum = [null, null, null, null, null, null, null];
+  pal.forEach(function(w){
+    if (!/^\d{1,2}$/.test(w.n) || w.y >= yNombre - 4) return;
+    for (var i = 0; i < 7; i++) if (+w.n === diasSem[i].d && !porNum[i]) { porNum[i] = w; break; }
+  });
+  if (porNum.filter(Boolean).length >= 2) cols = porNum;
   /* Si faltan columnas, se reparten entre las encontradas o a partir de los nombres */
   var halladas = cols.map(function(c, i){ return c ? {i: i, x: c.x} : null; }).filter(Boolean);
   var finNombres = Math.max.apply(null, conFila.map(function(id){ return filas[id].x1; }));
-  var anchoFoto = fotImagen.canvas.width;
+  var anchoFoto = (lienzo || fotImagen.canvas).width;
   var xs = [];
   if (halladas.length >= 2) {
     var a = halladas[0], b = halladas[halladas.length - 1], paso = (b.x - a.x) / (b.i - a.i);
@@ -7744,7 +7885,17 @@ function fotInterpretar(data){
   if (noVistos.length) aviso.push('No he visto en la foto a: ' + noVistos.join(', ') + '.');
   var celdas = {};
   Object.keys(cel).forEach(function(k){ celdas[k] = fotLimpiar(cel[k]); });
-  return {celdas: celdas, aviso: aviso.join(' ')};
+  /* La rejilla, para leer luego casilla a casilla */
+  var rej = null;
+  if (halladas.length >= 2 && conFila.length >= 2) {
+    var ys = alturas, paso2 = Math.abs((xs[6] - xs[0]) / 6);
+    /* Cada casilla un poco a la derecha del número del día (el número va
+       detrás del nombre del día) */
+    var corr = 0;
+    rej = {filas: conFila.map(function(id){ return {id: id, y: filas[id].y}; }),
+           cols: xs.map(function(x){ return x + corr; }), ancho: paso2, alto: sep, esc: anchoFoto / ((fotImagen && fotImagen.canvas) ? fotImagen.canvas.width : anchoFoto)};
+  }
+  return {celdas: celdas, aviso: aviso.join(' '), rejilla: rej};
 }
 
 /* Lo leido, a como se escribe en la tabla: «7», «7-15», «F», «V», «B» */
@@ -7810,6 +7961,12 @@ function fotPrevia(inp){
   sm.style.color = '#8fd19e';
   var hh = function(x){ var q = x.split(':'); return (+q[0]) + (q[1] !== '00' ? ':' + q[1] : ''); };
   sm.textContent = c.estado === 'trabajo' ? hh(c.inicio) + '-' + hh(c.fin) : c.estado === 'festivo' ? 'Fiesta' : c.estado === 'vacaciones' ? 'Vacac.' : 'Baja';
+}
+/* El botón de arriba: si ya está leída, pasa lo de la tabla; si aún
+   está leyendo, lo dice. */
+function fotPasarArriba(){
+  if (!document.querySelector('#fot-tabla input[data-k]')) { toast(document.getElementById('fot-prog') ? 'Espera, aún estoy leyendo la foto' : 'Primero hay que leer la foto'); return; }
+  fotPasar();
 }
 function fotPasar(){
   var dias = fotDiasSemana(), malas = 0, puestas = 0, cambios = [];
